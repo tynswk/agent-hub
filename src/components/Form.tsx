@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   label: { width: 76, fontSize: 13.5 },
-  dateBtn: { borderRadius: 9, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8 },
+  dateBtn: { borderRadius: 10, borderCurve: 'continuous', borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, flex: 1 },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
+  chip: { borderWidth: 1, borderRadius: 16, borderCurve: 'circular', paddingHorizontal: 12, paddingVertical: 7 },
 });

@@ -95,6 +95,7 @@ const styles = StyleSheet.create({
   bar: {
     height: 58,
     borderRadius: 16,
+    borderCurve: 'continuous',
     borderWidth: 1,
     overflow: 'hidden',
     flexDirection: 'row',
@@ -102,7 +103,7 @@ const styles = StyleSheet.create({
     paddingRight: 4,
   },
   main: { flex: 1, height: 58, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 10 },
-  thumb: { width: 38, height: 38, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  thumb: { width: 38, height: 38, borderRadius: 10, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
   name: { flex: 1, fontSize: 14.5, fontWeight: '600' },
   btn: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   prog: { position: 'absolute', left: 0, bottom: 0, height: 2 },

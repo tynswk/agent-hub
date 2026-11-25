@@ -21,8 +21,9 @@ export type EditCtl = {
 
 export function ViewerHeader({ file, onClose, edit }: { file: DFile; onClose: () => void; edit?: EditCtl }) {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   // Android は通常のモーダル（全面）なので、ステータスバーの分を空ける。iOS の formSheet は不要。
-  const top = Platform.OS === 'android' ? useSafeAreaInsets().top : 0;
+  const top = Platform.OS === 'android' ? insets.top : 0;
 
   const copyPath = async () => {
     try {

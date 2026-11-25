@@ -30,7 +30,8 @@ export function PillSegment<K extends string>({
     0,
     options.findIndex((o) => o.key === value),
   );
-  const step = (width - PAD * 2) / n;
+  // borderWidth: 1 の左右 2px を引いた内側サイズで計算する
+  const step = (width - 2 - PAD * 2) / n;
   const pos = useSharedValue(idx);
   const start = useSharedValue(idx);
 
@@ -88,8 +89,8 @@ export function PillSegment<K extends string>({
 }
 
 const styles = StyleSheet.create({
-  wrap: { height: 36, borderRadius: 18, borderWidth: 1 },
-  pill: { position: 'absolute', height: 28, borderRadius: 14 },
+  wrap: { height: 36, borderRadius: 18, borderCurve: 'circular', borderWidth: 1, overflow: 'hidden' },
+  pill: { position: 'absolute', height: 28, borderRadius: 14, borderCurve: 'circular' },
   item: { position: 'absolute', top: PAD, height: 28, alignItems: 'center', justifyContent: 'center' },
   label: { fontSize: 14, fontWeight: '600' },
 });

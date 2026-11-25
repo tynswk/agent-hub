@@ -372,6 +372,7 @@ const styles = StyleSheet.create({
     gap: 7,
     padding: 12,
     borderRadius: 13,
+    borderCurve: 'continuous',
     borderWidth: 1,
     overflow: 'hidden',
   },
@@ -390,5 +391,5 @@ const styles = StyleSheet.create({
   sec: { paddingHorizontal: 16, paddingTop: 18, paddingBottom: 4, fontSize: 12, letterSpacing: 0.6 },
   empty: { padding: 26, fontSize: 13.5 },
   dayFilter: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 10 },
-  clear: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
+  clear: { borderWidth: 1, borderRadius: 14, borderCurve: 'circular', paddingHorizontal: 10, paddingVertical: 3 },
 });

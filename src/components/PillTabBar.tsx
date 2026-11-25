@@ -31,8 +31,11 @@ export function PillTabBar({ state, navigateToTab }: BottomTabBarProps) {
   const { width } = useWindowDimensions();
   const n = state.routes.length;
   const barW = Math.min(width - 48, 280);
-  const step = (barW - PAD * 2) / n;
-  const pillH = BAR_H - PAD * 2;
+  // borderWidth: 1 の上下左右 2px を引いた内側サイズで計算する
+  const innerW = barW - 2;
+  const innerH = BAR_H - 2;
+  const step = (innerW - PAD * 2) / n;
+  const pillH = innerH - PAD * 2;
 
   const pos = useSharedValue(state.index);
   const startPos = useSharedValue(state.index);
@@ -96,7 +99,14 @@ export function PillTabBar({ state, navigateToTab }: BottomTabBarProps) {
           <Animated.View
             style={[
               styles.pill,
-              { left: PAD, top: PAD, width: step, height: pillH, backgroundColor: t.pillOn },
+              {
+                left: PAD,
+                top: PAD,
+                width: step,
+                height: pillH,
+                borderRadius: pillH / 2,
+                backgroundColor: t.pillOn,
+              },
               pillStyle,
             ]}
           />
@@ -123,7 +133,7 @@ export function PillTabBar({ state, navigateToTab }: BottomTabBarProps) {
 
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-  bar: { borderRadius: BAR_H / 2, borderWidth: 1, overflow: 'hidden' },
-  pill: { position: 'absolute', borderRadius: (BAR_H - PAD * 2) / 2 },
+  bar: { borderRadius: BAR_H / 2, borderCurve: 'circular', borderWidth: 1, overflow: 'hidden' },
+  pill: { position: 'absolute', borderCurve: 'circular' },
   item: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
 });

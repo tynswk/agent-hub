@@ -100,6 +100,7 @@ export default function NewSessionSheet() {
         </View>
         <Field label="モデル">
           <GlassMenu
+            style={styles.flex}
             selectedKey={modelId}
             items={models.map(([v, n]) => ({
               key: v,
@@ -113,6 +114,7 @@ export default function NewSessionSheet() {
         {kind === 'claude' ? (
           <Field label="エフォート">
             <GlassMenu
+              style={styles.flex}
               selectedKey={effort}
               items={EFFORTS.map(([v, n]) => ({ key: v, label: n, onSelect: () => setEffort(v) }))}
             >
@@ -175,20 +177,22 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
     borderWidth: 1,
-    borderRadius: 9,
+    borderRadius: 10,
+    borderCurve: 'continuous',
     paddingHorizontal: 12,
     paddingVertical: 9,
   },
   labrow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  plus: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  inp: { borderWidth: 1, borderRadius: 9, paddingHorizontal: 10, paddingVertical: 8, fontSize: 16 },
+  plus: { width: 30, height: 30, borderRadius: 15, borderCurve: 'circular', borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  inp: { borderWidth: 1, borderRadius: 10, borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 8, fontSize: 16 },
   ta: { minHeight: 150 },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     borderWidth: 1,
-    borderRadius: 999,
+    borderRadius: 16,
+    borderCurve: 'circular',
     paddingLeft: 12,
     paddingRight: 4,
     paddingVertical: 3,

@@ -22,8 +22,9 @@ export function SheetHeader({
   okLabel?: string;
 }) {
   const t = useTheme();
-  // Android は通常のモーダル（全面）なので、ステータスバーの分を空ける。iOS の formSheet は不要。
-  const top = Platform.OS === 'android' ? useSafeAreaInsets().top : 0;
+  const insets = useSafeAreaInsets();
+  // Android は全面モーダルなのでステータスバー分を空ける。iOS formSheet は上端のグラバー分を空ける。
+  const top = Platform.OS === 'android' ? insets.top : 10;
   return (
     <View style={[styles.row, { borderBottomColor: t.line, paddingTop: top, height: 52 + top }]}>
       <Press mode="dim" onPress={onClose} style={styles.btn} accessibilityLabel="閉じる">

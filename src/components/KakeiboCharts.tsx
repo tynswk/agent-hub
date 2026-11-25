@@ -95,7 +95,7 @@ export function DayBars({
             day={day}
             today={key.replaceAll('/', '-') === today}
             selected={selectedDay === key}
-            showLabel={i % 3 !== 1}
+            showLabel={day === 1 || day % 5 === 0 || day === days}
             onPress={() => onPick(key)}
           />
         );
@@ -213,9 +213,9 @@ const styles = StyleSheet.create({
   barCol: { flex: 1, minWidth: 0, height: '100%', alignItems: 'center', justifyContent: 'flex-end' },
   barFill: { width: '70%', maxWidth: 16, borderTopLeftRadius: 3, borderTopRightRadius: 3 },
   barDay: { fontSize: 8.5, marginTop: 3, fontFamily: MONO },
-  band: { flexDirection: 'row', height: 18, borderRadius: 9, overflow: 'hidden', marginHorizontal: 16, marginTop: 4, marginBottom: 8 },
+  band: { flexDirection: 'row', height: 16, borderRadius: 8, borderCurve: 'circular', overflow: 'hidden', marginHorizontal: 16, marginTop: 4, marginBottom: 8 },
   catRow: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 16, paddingVertical: 5 },
-  dot: { width: 10, height: 10, borderRadius: 3 },
+  dot: { width: 10, height: 10, borderRadius: 3, borderCurve: 'continuous' },
   catName: { flex: 1, fontSize: 12.5 },
   catPct: { width: 40, textAlign: 'right', fontSize: 12.5, fontFamily: MONO },
   catAmt: { fontSize: 12.5, fontFamily: MONO },
@@ -223,7 +223,7 @@ const styles = StyleSheet.create({
   calRow: { flexDirection: 'row', gap: 3 },
   calH: { flex: 1, textAlign: 'center', fontSize: 10.5, paddingVertical: 2 },
   calCell: { flex: 1, flexBasis: 0, minWidth: 0, height: 62 },
-  calFill: { flex: 1, borderRadius: 9, borderWidth: 1, paddingHorizontal: 5, paddingVertical: 4, overflow: 'hidden' },
+  calFill: { flex: 1, borderRadius: 10, borderCurve: 'continuous', borderWidth: 1, paddingHorizontal: 5, paddingVertical: 4, overflow: 'hidden' },
   calD: { fontSize: 12, fontFamily: MONO },
   calA: { fontSize: 8.5, fontFamily: MONO, marginTop: 2 },
 });
