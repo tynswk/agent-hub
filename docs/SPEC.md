@@ -90,4 +90,4 @@
   - `<Background />` は `ScreenShell` の内側に置き、iOS `<Tabs>` のデフォルト白背景に覆われないようにする。
   - `PillTabBar` / `PillSegment` は `borderWidth: 1` の 2px を引いた内側寸法でピルを計算し、`borderCurve: 'circular'` で半円カプセルにする。タップとドラッグは RNGH v3 の `useCompetingGestures(pan, tap)`（`onDeactivate`）で両立させる。
   - タブバーのベース背景は検索バーと同じ `t.field` ＋軽めの `BlurView`（`intensity: 40`）。カード・入力欄は `borderCurve: 'continuous'`、`borderRadius: 999` は使わない。
-- **家計簿の月ナビ**：`[今月]` ボタンは `<` の左側に置き、月を切り替えても `< YYYY年M月 >` の位置が動かないようにする。日別バーの横軸ラベルは `numberOfLines={1}` + 固定幅で 2 桁の折り返しを防ぐ。
+- **家計簿の月ナビ**：`[今月]` ボタンは `<` の左側に置き、年月ラベルを固定幅（`98`＋`tabular-nums`）にして、どの月に切り替えても `<`・`>`・`[今月]` の位置が動かないようにする。日別バーの横軸ラベルは `numberOfLines={1}` + 固定幅で 2 桁の折り返しを防ぐ。

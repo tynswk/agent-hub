@@ -345,7 +345,7 @@ export default function KakeiboScreen() {
 const styles = StyleSheet.create({
   nav: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   nbtn: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  mtitle: { fontSize: 15, fontWeight: '700', minWidth: 86, textAlign: 'center' },
+  mtitle: { fontSize: 15, fontWeight: '700', width: 98, textAlign: 'center', fontVariant: ['tabular-nums'] },
   thisM: {
     height: 34,
     borderRadius: 17,
