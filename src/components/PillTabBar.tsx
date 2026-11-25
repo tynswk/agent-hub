@@ -5,8 +5,13 @@ import { Folder, Terminal, Wallet } from 'lucide-react-native';
 import { Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import {
+  GestureDetector,
+  useCompetingGestures,
+  usePanGesture,
+  useTapGesture,
+} from 'react-native-gesture-handler';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -64,13 +69,25 @@ export function PillTabBar({ state, navigateToTab }: BottomTabBarProps) {
       const next = startPos.value + e.translationX / step;
       pos.value = Math.min(n - 1, Math.max(0, next));
     },
-    onFinalize: () => {
+    onDeactivate: () => {
       'worklet';
       const target = Math.round(pos.value);
       pos.value = withSpring(target, SPRING);
       scheduleOnRN(go, target);
     },
   });
+
+  const tap = useTapGesture({
+    maxDistance: 10,
+    onDeactivate: (e) => {
+      'worklet';
+      const target = Math.min(n - 1, Math.max(0, Math.floor((e.x - 1 - PAD) / step)));
+      pos.value = withSpring(target, SPRING);
+      scheduleOnRN(go, target);
+    },
+  });
+
+  const gesture = useCompetingGestures(pan, tap);
 
   const pillStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: pos.value * step }],
@@ -81,7 +98,7 @@ export function PillTabBar({ state, navigateToTab }: BottomTabBarProps) {
       pointerEvents="box-none"
       style={[styles.wrap, { bottom: Math.max(insets.bottom - 6, 12) }]}
     >
-      <GestureDetector gesture={pan}>
+      <GestureDetector gesture={gesture}>
         <View
           style={[styles.bar, { width: barW, height: BAR_H, borderColor: t.glassBrd }]}
         >
@@ -114,15 +131,13 @@ export function PillTabBar({ state, navigateToTab }: BottomTabBarProps) {
             const Icon = ICONS[route.name as keyof typeof ICONS] ?? Terminal;
             const focused = state.index === i;
             return (
-              <Pressable
+              <View
                 key={route.key}
-                accessibilityRole="button"
-                accessibilityLabel={route.name}
-                onPress={() => go(i)}
+                pointerEvents="none"
                 style={[styles.item, { left: PAD + i * step, top: PAD, width: step, height: pillH }]}
               >
                 <Icon size={22} strokeWidth={2} color={focused ? t.fresh : t.ink2} />
-              </Pressable>
+              </View>
             );
           })}
         </View>

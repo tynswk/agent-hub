@@ -1,10 +1,14 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import {
+  GestureDetector,
+  useCompetingGestures,
+  usePanGesture,
+  useTapGesture,
+} from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { Press } from '@/components/Press';
 import { useTheme } from '@/theme';
 
 export type SegOption<K extends string> = { key: K; label: string };
@@ -57,7 +61,7 @@ export function PillSegment<K extends string>({
       'worklet';
       pos.value = Math.min(n - 1, Math.max(0, start.value + e.translationX / step));
     },
-    onFinalize: () => {
+    onDeactivate: () => {
       'worklet';
       const target = Math.round(pos.value);
       pos.value = withSpring(target, SPRING);
@@ -65,23 +69,34 @@ export function PillSegment<K extends string>({
     },
   });
 
+  const tap = useTapGesture({
+    maxDistance: 10,
+    onDeactivate: (e) => {
+      'worklet';
+      const target = Math.min(n - 1, Math.max(0, Math.floor((e.x - 1 - PAD) / step)));
+      pos.value = withSpring(target, SPRING);
+      scheduleOnRN(pick, target);
+    },
+  });
+
+  const gesture = useCompetingGestures(pan, tap);
+
   const pillStyle = useAnimatedStyle(() => ({ transform: [{ translateX: pos.value * step }] }));
 
   return (
-    <GestureDetector gesture={pan}>
+    <GestureDetector gesture={gesture}>
       <View style={[styles.wrap, { width, backgroundColor: t.field, borderColor: t.glassBrd }]}>
         <Animated.View
           style={[styles.pill, { left: PAD, top: PAD, width: step, backgroundColor: t.pillOn }, pillStyle]}
         />
         {options.map((o, i) => (
-          <Press
+          <View
             key={o.key}
-            mode="dim"
-            onPress={() => pick(i)}
+            pointerEvents="none"
             style={[styles.item, { left: PAD + i * step, width: step }]}
           >
             <Text style={[styles.label, { color: o.key === value ? t.ink : t.ink2 }]}>{o.label}</Text>
-          </Press>
+          </View>
         ))}
       </View>
     </GestureDetector>

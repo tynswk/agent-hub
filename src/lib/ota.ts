@@ -3,13 +3,16 @@ import { AppState } from 'react-native';
 
 let checking = false;
 
-async function checkAndFetch(): Promise<void> {
+async function checkAndApply(): Promise<void> {
   if (__DEV__ || !Updates.isEnabled || checking) return;
   checking = true;
   try {
     const res = await Updates.checkForUpdateAsync();
     if (res.isAvailable) {
-      await Updates.fetchUpdateAsync();
+      const fetched = await Updates.fetchUpdateAsync();
+      if (fetched.isNew) {
+        await Updates.reloadAsync();
+      }
     }
   } catch {
     // オフライン・Tailscale 未接続時は黙って次回に回す
@@ -19,16 +22,15 @@ async function checkAndFetch(): Promise<void> {
 }
 
 /**
- * フォアグラウンド復帰時に裏で OTA 更新を確認・取得する。
- * 起動直後の更新はネイティブ側の fallbackToCacheTimeout で即時反映される。
- * 復帰時に取得した更新は次回起動時に適用される（入力中の状態を飛ばさないため）。
+ * 起動直後・フォアグラウンド復帰時に OTA 更新を確認し、新しい版があれば自動で切り替える。
  */
 export function startOtaWatcher(): () => void {
   if (__DEV__ || !Updates.isEnabled) return () => {};
+  void checkAndApply();
   let prev = AppState.currentState;
   const sub = AppState.addEventListener('change', (next) => {
     if (prev !== 'active' && next === 'active') {
-      void checkAndFetch();
+      void checkAndApply();
     }
     prev = next;
   });
