@@ -138,15 +138,6 @@ export default function KakeiboScreen() {
   const round = [styles.nbtn, { borderColor: t.glassBrd, backgroundColor: t.field }];
   const nav = (
     <View style={styles.nav}>
-      <Press mode="dim" style={round} onPress={() => go(shiftMonth(month, -1))} accessibilityLabel="前の月">
-        <ChevronLeft size={19} color={t.ink} />
-      </Press>
-      <Text style={[styles.mtitle, { color: t.ink }]}>
-        {vy}年{vm}月
-      </Text>
-      <Press mode="dim" style={round} onPress={() => go(shiftMonth(month, 1))} accessibilityLabel="次の月">
-        <ChevronRight size={19} color={t.ink} />
-      </Press>
       {!isNow ? (
         <Press
           mode="dim"
@@ -156,6 +147,15 @@ export default function KakeiboScreen() {
           <Text style={{ color: t.ink, fontSize: 12.5 }}>今月</Text>
         </Press>
       ) : null}
+      <Press mode="dim" style={round} onPress={() => go(shiftMonth(month, -1))} accessibilityLabel="前の月">
+        <ChevronLeft size={19} color={t.ink} />
+      </Press>
+      <Text style={[styles.mtitle, { color: t.ink }]}>
+        {vy}年{vm}月
+      </Text>
+      <Press mode="dim" style={round} onPress={() => go(shiftMonth(month, 1))} accessibilityLabel="次の月">
+        <ChevronRight size={19} color={t.ink} />
+      </Press>
     </View>
   );
 

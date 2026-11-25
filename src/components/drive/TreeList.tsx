@@ -50,37 +50,55 @@ function Chevron({ open }: { open: boolean }) {
 
 function DirRow({
   n,
+  pinned,
   onMenu,
 }: {
   n: Extract<Node, { t: 'dir' }>;
+  pinned: boolean;
   onMenu: (n: Extract<Node, { t: 'dir' }>, a: { x: number; y: number; w: number; h: number }) => void;
 }) {
   const t = useTheme();
   const ref = useRef<ComponentRef<typeof View>>(null);
   const Icon = n.pin ? Pin : n.open ? FolderOpen : Folder;
+  const content = (
+    <Press
+      onPress={() => toggleDir(n.key, n.id)}
+      onLongPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        ref.current?.measureInWindow((x, y, w, h) => onMenu(n, { x, y, w, h }));
+      }}
+      delayLongPress={380}
+      style={[styles.row, { paddingLeft: 12 + n.depth * INDENT }]}
+      accessibilityLabel={n.name}
+    >
+      <View style={styles.chev}>
+        <Chevron open={n.open} />
+      </View>
+      <Icon size={20} color={n.pin ? t.fresh : t.ink2} strokeWidth={1.9} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <FileName name={n.name} folder style={[styles.name, { color: t.ink }]} />
+      </View>
+      {n.count != null && n.count > 0 ? <Text style={[styles.count, { color: t.ink2 }]}>{n.count}</Text> : null}
+    </Press>
+  );
   return (
     <Animated.View entering={FadeIn.duration(140)}>
-      <View ref={ref} collapsable={false}>
-      <Press
-        onPress={() => toggleDir(n.key, n.id)}
-        onLongPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-          ref.current?.measureInWindow((x, y, w, h) => onMenu(n, { x, y, w, h }));
-        }}
-        delayLongPress={380}
-        style={[styles.row, { paddingLeft: 12 + n.depth * INDENT }]}
-        accessibilityLabel={n.name}
+      <GlassMenu
+        onPrimaryAction={() => toggleDir(n.key, n.id)}
+        items={[
+          {
+            key: 'pin',
+            label: pinned ? 'ピンを外す' : 'ピン留め',
+            onSelect: () => togglePin(n.path),
+          },
+        ]}
       >
-        <View style={styles.chev}>
-          <Chevron open={n.open} />
-        </View>
-        <Icon size={20} color={n.pin ? t.fresh : t.ink2} strokeWidth={1.9} />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <FileName name={n.name} folder style={[styles.name, { color: t.ink }]} />
-        </View>
-        {n.count != null && n.count > 0 ? <Text style={[styles.count, { color: t.ink2 }]}>{n.count}</Text> : null}
-      </Press>
-      </View>
+        {() => (
+          <View ref={ref} collapsable={false}>
+            {content}
+          </View>
+        )}
+      </GlassMenu>
     </Animated.View>
   );
 }
@@ -173,6 +191,7 @@ export function TreeList({ onOpen }: { onOpen: (f: DFile) => void }) {
             return (
               <DirRow
                 n={n}
+                pinned={pins.includes(n.path)}
                 onMenu={(node, a) => {
                   setMenuFor({ path: node.path });
                   menuRef.current?.openAt(a);

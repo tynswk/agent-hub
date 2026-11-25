@@ -56,6 +56,7 @@ if (Platform.OS === 'ios') {
 export function GlassMenu({
   items,
   selectedKey,
+  onPrimaryAction,
   children,
   ref,
   width = MENU_W,
@@ -63,6 +64,7 @@ export function GlassMenu({
 }: {
   items: MenuItem[];
   selectedKey?: string;
+  onPrimaryAction?: () => void;
   children?: (open: () => void) => ReactNode;
   ref?: Ref<GlassMenuHandle>;
   width?: number;
@@ -129,32 +131,46 @@ export function GlassMenu({
   );
 
   // iOS で children がある場合は SwiftUI のネイティブ UIMenu をボタン矩形にぴったり重ねて開く
+  // selectedKey 指定時は Toggle を使い、左端のチェック列を揃えて文字がズレないようにする
   if (Platform.OS === 'ios' && children && swiftUi && swiftMods) {
-    const { Host, Menu, Button, Rectangle } = swiftUi;
+    const { Host, Menu, Button, Toggle, Rectangle } = swiftUi;
     const { frame, opacity } = swiftMods;
+    const selectable = selectedKey !== undefined;
     return (
       <View style={style} collapsable={false}>
         <View pointerEvents="none">{children(() => {})}</View>
         <Host style={StyleSheet.absoluteFill} colorScheme={t.dark ? 'dark' : 'light'}>
           <Menu
+            onPrimaryAction={onPrimaryAction}
             label={
               <Rectangle
                 modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity }), opacity(0.001)]}
               />
             }
           >
-            {items.map((it) => (
-              <Button
-                key={it.key}
-                label={it.label}
-                systemImage={it.key === selectedKey ? 'checkmark' : undefined}
-                role={it.danger ? 'destructive' : undefined}
-                onPress={() => {
-                  Haptics.selectionAsync();
-                  it.onSelect();
-                }}
-              />
-            ))}
+            {items.map((it) =>
+              selectable && !it.danger ? (
+                <Toggle
+                  key={it.key}
+                  label={it.label}
+                  isOn={it.key === selectedKey}
+                  onIsOnChange={() => {
+                    Haptics.selectionAsync();
+                    it.onSelect();
+                  }}
+                />
+              ) : (
+                <Button
+                  key={it.key}
+                  label={it.label}
+                  role={it.danger ? 'destructive' : undefined}
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    it.onSelect();
+                  }}
+                />
+              ),
+            )}
           </Menu>
         </Host>
       </View>

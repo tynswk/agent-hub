@@ -59,7 +59,12 @@ function Bar({
           },
         ]}
       />
-      <Text style={[styles.barDay, { color: t.ink2, opacity: showLabel ? 1 : 0 }]}>{day}</Text>
+      <Text
+        style={[styles.barDay, { color: t.ink2, opacity: showLabel ? 1 : 0 }]}
+        numberOfLines={1}
+      >
+        {day}
+      </Text>
     </Press>
   );
 }
@@ -212,7 +217,7 @@ const styles = StyleSheet.create({
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 2, paddingHorizontal: 16, paddingTop: 14, height: 90 },
   barCol: { flex: 1, minWidth: 0, height: '100%', alignItems: 'center', justifyContent: 'flex-end' },
   barFill: { width: '70%', maxWidth: 16, borderTopLeftRadius: 3, borderTopRightRadius: 3 },
-  barDay: { fontSize: 8.5, marginTop: 3, fontFamily: MONO },
+  barDay: { fontSize: 8.5, marginTop: 3, fontFamily: MONO, width: 18, textAlign: 'center' },
   band: { flexDirection: 'row', height: 16, borderRadius: 8, borderCurve: 'circular', overflow: 'hidden', marginHorizontal: 16, marginTop: 4, marginBottom: 8 },
   catRow: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 16, paddingVertical: 5 },
   dot: { width: 10, height: 10, borderRadius: 3, borderCurve: 'continuous' },

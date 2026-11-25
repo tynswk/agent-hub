@@ -77,3 +77,17 @@
 - **Drive の新着ピル**：検索欄の下（先頭行の上）に浮かべる。
 - モデル名が `<` で始まる内部値（`<synthetic>` 等）は一覧に出さない。
 - ダークモードは全画面を目視して、theme.ts の変更は不要だった。
+
+## OTA 配信と iOS 実機調整（v1.0.2〜）
+
+- **自前 OTA アップデート（`expo-updates` Protocol v1）**：
+  - `app.config.js` で `runtimeVersion: "1"` を固定し、`EXPO_PUBLIC_API_BASE` が `https://` のときのみ `updates.url = "${EXPO_PUBLIC_API_BASE}/api/ota/manifest"`（`fallbackToCacheTimeout: 2500`）を注入する（public リポにホスト名を書かない）。
+  - サーバー側（tailnet 内の `pwa_api`）に `GET /api/ota/manifest`（`application/expo+json` / 同ID・未該当時は `204`）と `GET /api/ota/assets/{platform}/{runtime}/{update_id}/{path}` を相乗りさせ、JS/アセットのみネイティブ再ビルドなしで差し替える。ネイティブモジュール追加・変更時のみ `runtimeVersion` を上げて IPA を再ビルドする。
+  - アプリ側 `src/lib/ota.ts` は起動直後とフォアグラウンド復帰時に `checkForUpdateAsync()` → `fetchUpdateAsync()` → `reloadAsync()` で自動適用する。
+- **メニュー（`GlassMenu`）**：iOS では `@expo/ui/swift-ui` の `Host` + `Menu` をボタン矩形に重ね、画面を覆わない iOS 標準の UIMenu を出す。単一選択（`selectedKey` 指定時）は `Toggle` を使ってチェックマーク列を左端に揃え、選択中項目だけテキストが右にズレないようにする。Drive ツリーのフォルダ行は `onPrimaryAction` 付き `Menu` にして「タップ＝開閉／長押し＝UIMenu（ピン留め）」に統一した。
+- **下から出るシート（`SheetSurface` / `SheetHeader`）**：iOS `formSheet` は `contentStyle: transparent` ＋ `BlurView` のすりガラス調にする。`formSheet` の `ScrollView` がヘッダに被るのを防ぐため、`SheetHeader` を上端に絶対固定し、各シートの `ScrollView` に `contentInsetAdjustmentBehavior="never"` と `paddingTop: headerH` を付ける。
+- **ピル・角丸・背景**：
+  - `<Background />` は `ScreenShell` の内側に置き、iOS `<Tabs>` のデフォルト白背景に覆われないようにする。
+  - `PillTabBar` / `PillSegment` は `borderWidth: 1` の 2px を引いた内側寸法でピルを計算し、`borderCurve: 'circular'` で半円カプセルにする。タップとドラッグは RNGH v3 の `useCompetingGestures(pan, tap)`（`onDeactivate`）で両立させる。
+  - タブバーのベース背景は検索バーと同じ `t.field` ＋軽めの `BlurView`（`intensity: 40`）。カード・入力欄は `borderCurve: 'continuous'`、`borderRadius: 999` は使わない。
+- **家計簿の月ナビ**：`[今月]` ボタンは `<` の左側に置き、月を切り替えても `< YYYY年M月 >` の位置が動かないようにする。日別バーの横軸ラベルは `numberOfLines={1}` + 固定幅で 2 桁の折り返しを防ぐ。
