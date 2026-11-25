@@ -70,7 +70,7 @@ export default function RootLayout() {
                 animation: Platform.OS === 'ios' ? undefined : 'slide_from_bottom',
                 sheetAllowedDetents: [0.62, 0.95],
                 sheetGrabberVisible: true,
-                contentStyle: { backgroundColor: t.paper2 },
+                contentStyle: { backgroundColor: Platform.OS === 'ios' ? 'transparent' : t.paper2 },
               }}
             />
             <Stack.Screen
@@ -80,7 +80,7 @@ export default function RootLayout() {
                 animation: Platform.OS === 'ios' ? undefined : 'slide_from_bottom',
                 sheetAllowedDetents: [0.7, 0.95],
                 sheetGrabberVisible: true,
-                contentStyle: { backgroundColor: t.paper2 },
+                contentStyle: { backgroundColor: Platform.OS === 'ios' ? 'transparent' : t.paper2 },
               }}
             />
             <Stack.Screen
@@ -90,7 +90,7 @@ export default function RootLayout() {
                 animation: Platform.OS === 'ios' ? undefined : 'slide_from_bottom',
                 sheetAllowedDetents: [0.7, 0.95],
                 sheetGrabberVisible: true,
-                contentStyle: { backgroundColor: t.paper2 },
+                contentStyle: { backgroundColor: Platform.OS === 'ios' ? 'transparent' : t.paper2 },
               }}
             />
             <Stack.Screen
@@ -110,7 +110,7 @@ export default function RootLayout() {
                 animation: Platform.OS === 'ios' ? undefined : 'slide_from_bottom',
                 sheetAllowedDetents: [0.3],
                 sheetGrabberVisible: true,
-                contentStyle: { backgroundColor: t.paper2 },
+                contentStyle: { backgroundColor: Platform.OS === 'ios' ? 'transparent' : t.paper2 },
               }}
             />
           </Stack>

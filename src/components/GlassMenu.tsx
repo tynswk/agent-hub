@@ -34,7 +34,25 @@ const DUR = 140;
 const MENU_W = 220;
 const ROW_H = 46;
 
-// iOS は標準のネイティブメニュー（ActionSheetIOS）、Android はフォールバックメニュー。
+type SwiftUiLib = typeof import('@expo/ui/swift-ui');
+type SwiftUiMods = typeof import('@expo/ui/swift-ui/modifiers');
+
+let swiftUi: SwiftUiLib | null = null;
+let swiftMods: SwiftUiMods | null = null;
+if (Platform.OS === 'ios') {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    swiftUi = require('@expo/ui/swift-ui');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    swiftMods = require('@expo/ui/swift-ui/modifiers');
+  } catch {
+    swiftUi = null;
+    swiftMods = null;
+  }
+}
+
+// iOS は SwiftUI のネイティブ UIMenu（画面を覆わないプルダウン）、imperative 起動時は ActionSheetIOS。
+// Android はフォールバックメニュー。
 export function GlassMenu({
   items,
   selectedKey,
@@ -57,7 +75,7 @@ export function GlassMenu({
   const [visible, setVisible] = useState(false);
   const k = useSharedValue(0);
 
-  const openNativeIos = useCallback(() => {
+  const openActionSheetIos = useCallback(() => {
     const options = [...items.map((it) => (it.key === selectedKey ? `✓ ${it.label}` : it.label)), 'キャンセル'];
     const cancelButtonIndex = items.length;
     const destructiveIndex = items.findIndex((it) => it.danger);
@@ -80,7 +98,7 @@ export function GlassMenu({
   const show = useCallback(
     (a: Anchor) => {
       if (Platform.OS === 'ios') {
-        openNativeIos();
+        openActionSheetIos();
         return;
       }
       setAnchor(a);
@@ -88,15 +106,15 @@ export function GlassMenu({
       k.value = 0;
       k.value = withTiming(1, { duration: DUR, easing: Easing.out(Easing.cubic) });
     },
-    [k, openNativeIos],
+    [k, openActionSheetIos],
   );
   const open = useCallback(() => {
     if (Platform.OS === 'ios') {
-      openNativeIos();
+      openActionSheetIos();
       return;
     }
     box.current?.measureInWindow((x, y, w, h) => show({ x, y, w, h }));
-  }, [openNativeIos, show]);
+  }, [openActionSheetIos, show]);
   useImperativeHandle(ref, () => ({ openAt: show }), [show]);
 
   const close = useCallback(
@@ -109,6 +127,39 @@ export function GlassMenu({
     },
     [k],
   );
+
+  // iOS で children がある場合は SwiftUI のネイティブ UIMenu をボタン矩形にぴったり重ねて開く
+  if (Platform.OS === 'ios' && children && swiftUi && swiftMods) {
+    const { Host, Menu, Button, Rectangle } = swiftUi;
+    const { frame, opacity } = swiftMods;
+    return (
+      <View style={style} collapsable={false}>
+        <View pointerEvents="none">{children(() => {})}</View>
+        <Host style={StyleSheet.absoluteFill} colorScheme={t.dark ? 'dark' : 'light'}>
+          <Menu
+            label={
+              <Rectangle
+                modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity }), opacity(0.001)]}
+              />
+            }
+          >
+            {items.map((it) => (
+              <Button
+                key={it.key}
+                label={it.label}
+                systemImage={it.key === selectedKey ? 'checkmark' : undefined}
+                role={it.danger ? 'destructive' : undefined}
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  it.onSelect();
+                }}
+              />
+            ))}
+          </Menu>
+        </Host>
+      </View>
+    );
+  }
 
   const menuH = items.length * ROW_H + 8;
   const a = anchor;

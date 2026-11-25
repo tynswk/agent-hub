@@ -1,10 +1,9 @@
 import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { CatChips, DateField, Field } from '@/components/Form';
-import { SheetHeader } from '@/components/SheetHeader';
+import { SheetHeader, SheetSurface, useSheetHeaderHeight } from '@/components/SheetHeader';
 import { toast } from '@/components/Toast';
 import { apiPost } from '@/lib/api';
 import { useDiscardGuard } from '@/lib/discard';
@@ -17,6 +16,7 @@ type G = { name: string; amount: string; category: string };
 export default function ReviewSheet() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const headerH = useSheetHeaderHeight();
   const catsQ = useCats();
   const [job] = useState(() => {
     const c = kkSheet.get().ctx;
@@ -72,9 +72,13 @@ export default function ReviewSheet() {
   const input = [styles.inp, { backgroundColor: t.field, borderColor: t.glassBrd, color: t.ink }];
   const colInput = [...input, { flex: 0 }];
   return (
-    <GestureHandlerRootView style={styles.flex}>
+    <SheetSurface>
       <SheetHeader title="レシート確認" onClose={close} onOk={save} busy={busy} />
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="never"
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingTop: headerH, paddingBottom: insets.bottom + 24 }}
+      >
         {(job.problems ?? []).map((p, i) => (
           <Text key={i} style={[styles.prob, { color: t.fresh }]}>
             {p}
@@ -107,7 +111,7 @@ export default function ReviewSheet() {
           </Field>
         ))}
       </ScrollView>
-    </GestureHandlerRootView>
+    </SheetSurface>
   );
 }
 

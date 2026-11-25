@@ -1,7 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { LimitRing } from '@/components/LimitRing';
-import { SheetHeader } from '@/components/SheetHeader';
+import { SheetHeader, SheetSurface, useSheetHeaderHeight } from '@/components/SheetHeader';
 import { useDiscardGuard } from '@/lib/discard';
 import { LIMITS_META, fmtReset, limSheet, useLimits } from '@/lib/sessions';
 import { useTheme } from '@/theme';
@@ -9,6 +8,7 @@ import { useTheme } from '@/theme';
 // AI 上限の詳細：大きな円・残り %・リセット日時
 export default function LimitSheet() {
   const t = useTheme();
+  const headerH = useSheetHeaderHeight();
   const { id } = limSheet.useStore();
   const q = useLimits();
   const { close } = useDiscardGuard(false);
@@ -16,9 +16,9 @@ export default function LimitSheet() {
   const d = q.data?.[m.id];
   const v = d?.remain ?? null;
   return (
-    <GestureHandlerRootView style={styles.flex}>
+    <SheetSurface>
       <SheetHeader title={m.name + (m.sub ? `（${m.sub}）` : '')} onClose={close} />
-      <View style={styles.body}>
+      <View style={[styles.body, { paddingTop: headerH + 20 }]}>
         <View>
           <LimitRing value={v} size={92} stroke={8} font={24} />
         </View>
@@ -33,7 +33,7 @@ export default function LimitSheet() {
           </Text>
         </View>
       </View>
-    </GestureHandlerRootView>
+    </SheetSurface>
   );
 }
 

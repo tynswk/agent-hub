@@ -3,13 +3,12 @@ import * as ImagePicker from 'expo-image-picker';
 import { ChevronDown, Plus, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Field } from '@/components/Form';
 import { GlassMenu } from '@/components/GlassMenu';
 import { PillSegment } from '@/components/PillSegment';
 import { Press } from '@/components/Press';
-import { SheetHeader } from '@/components/SheetHeader';
+import { SheetHeader, SheetSurface, useSheetHeaderHeight } from '@/components/SheetHeader';
 import { toast } from '@/components/Toast';
 import type { StartFile } from '@/lib/api';
 import { useDiscardGuard } from '@/lib/discard';
@@ -36,6 +35,7 @@ function Pick({ label, onOpen }: { label: string; onOpen: () => void }) {
 export default function NewSessionSheet() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const headerH = useSheetHeaderHeight();
   const [kind, setKind] = useState<Kind>('claude');
   const [model, setModel] = useState<Record<Kind, string>>({
     claude: CLAUDE_MODELS[0][0],
@@ -85,9 +85,13 @@ export default function NewSessionSheet() {
   const input = [styles.inp, { backgroundColor: t.field, borderColor: t.glassBrd, color: t.ink }];
 
   return (
-    <GestureHandlerRootView style={styles.flex}>
+    <SheetSurface>
       <SheetHeader title="新規セッション" onClose={close} onOk={start} okIcon="play" okLabel="セッションを開始" />
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="never"
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingTop: headerH, paddingBottom: insets.bottom + 24 }}
+      >
         <View style={styles.seg}>
           <PillSegment
             options={[
@@ -163,7 +167,7 @@ export default function NewSessionSheet() {
           ) : null}
         </Field>
       </ScrollView>
-    </GestureHandlerRootView>
+    </SheetSurface>
   );
 }
 

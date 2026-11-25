@@ -1,11 +1,10 @@
 import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { CatChips, DateField, Field } from '@/components/Form';
 import { PillSegment } from '@/components/PillSegment';
-import { SheetHeader } from '@/components/SheetHeader';
+import { SheetHeader, SheetSurface, useSheetHeaderHeight } from '@/components/SheetHeader';
 import { toast } from '@/components/Toast';
 import { apiPost } from '@/lib/api';
 import { useDiscardGuard } from '@/lib/discard';
@@ -45,6 +44,7 @@ async function sendEdit(id: string, payload: Record<string, unknown>) {
 export default function ManualSheet() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const headerH = useSheetHeaderHeight();
   const catsQ = useCats();
   const [ctx] = useState(() => kkSheet.get().ctx);
 
@@ -141,11 +141,12 @@ export default function ManualSheet() {
   const input = [styles.inp, { backgroundColor: t.field, borderColor: t.glassBrd, color: t.ink }];
 
   return (
-    <GestureHandlerRootView style={styles.flex}>
+    <SheetSurface>
       <SheetHeader title={title} onClose={close} onOk={save} />
       <ScrollView
+        contentInsetAdjustmentBehavior="never"
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+        contentContainerStyle={{ paddingTop: headerH, paddingBottom: insets.bottom + 24 }}
       >
         <View style={styles.seg}>
           <PillSegment
@@ -195,7 +196,7 @@ export default function ManualSheet() {
           <DateField value={date} onChange={setDate} />
         </Field>
       </ScrollView>
-    </GestureHandlerRootView>
+    </SheetSurface>
   );
 }
 

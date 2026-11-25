@@ -20,7 +20,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { tabBoot } from '@/tabState';
-import { BAR_H, TAB_BLUR_INTENSITY, TAB_GLASS_ALPHA, useTheme } from '@/theme';
+import { BAR_H, useTheme } from '@/theme';
 
 type BottomTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
@@ -103,14 +103,14 @@ export function PillTabBar({ state, navigateToTab }: BottomTabBarProps) {
           style={[styles.bar, { width: barW, height: BAR_H, borderColor: t.glassBrd }]}
         >
           <BlurView
-            intensity={TAB_BLUR_INTENSITY}
+            intensity={40}
             tint={t.blurTint}
             style={StyleSheet.absoluteFill}
           />
           <View
             style={[
               StyleSheet.absoluteFill,
-              { backgroundColor: `rgba(${t.tabGlassRgb},${TAB_GLASS_ALPHA})` },
+              { backgroundColor: t.field },
             ]}
           />
           <Animated.View
