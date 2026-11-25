@@ -5,7 +5,6 @@ import { useEffect, useState } from 'react';
 import { Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { Background } from '@/components/Background';
 import { ErrorScreen } from '@/components/ErrorScreen';
 import { ToastHost } from '@/components/Toast';
 import { initAuth } from '@/lib/drive/auth';
@@ -57,11 +56,10 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <StatusBar style={t.dark ? 'light' : 'dark'} />
-          <Background />
           <Stack
             screenOptions={{
               headerShown: false,
-              contentStyle: { backgroundColor: 'transparent' },
+              contentStyle: { backgroundColor: t.paper },
             }}
           >
             <Stack.Screen name="(tabs)" />

@@ -2,6 +2,7 @@ import { BlurView } from 'expo-blur';
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Background } from '@/components/Background';
 import { HEADER_H, useTheme } from '@/theme';
 
 export function ScreenShell({
@@ -16,7 +17,8 @@ export function ScreenShell({
   const t = useTheme();
   const insets = useSafeAreaInsets();
   return (
-    <View style={styles.flex}>
+    <View style={[styles.flex, { backgroundColor: t.paper }]}>
+      <Background />
       <View style={styles.flex}>{children}</View>
       <View
         style={[
