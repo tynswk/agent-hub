@@ -1,7 +1,7 @@
 'use no memo';
 import * as Clipboard from 'expo-clipboard';
-import { Check, Ellipsis, Pencil, X } from 'lucide-react-native';
-import { Linking, Platform, StyleSheet, View } from 'react-native';
+import { Check, Ellipsis, Maximize2, Minimize2, Pencil, X } from 'lucide-react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FileName } from '@/components/drive/parts';
 import { GlassMenu } from '@/components/GlassMenu';
@@ -19,11 +19,20 @@ export type EditCtl = {
   onCancel: () => void;
 };
 
-export function ViewerHeader({ file, onClose, edit }: { file: DFile; onClose: () => void; edit?: EditCtl }) {
+export function ViewerHeader({
+  file,
+  onClose,
+  edit,
+  onFullscreen,
+}: {
+  file: DFile;
+  onClose: () => void;
+  edit?: EditCtl;
+  onFullscreen?: () => void;
+}) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  // Android は通常のモーダル（全面）なので、ステータスバーの分を空ける。iOS の formSheet は不要。
-  const top = Platform.OS === 'android' ? insets.top : 0;
+  const top = insets.top;
 
   const copyPath = async () => {
     try {
@@ -51,6 +60,11 @@ export function ViewerHeader({ file, onClose, edit }: { file: DFile; onClose: ()
       <View style={styles.title}>
         <FileName name={file.name} style={{ color: t.ink, fontSize: 16, fontWeight: '700' }} />
       </View>
+      {!edit?.editing && onFullscreen ? (
+        <Press mode="dim" onPress={onFullscreen} style={styles.btn} accessibilityLabel="フルスクリーン">
+          <Maximize2 size={19} color={t.ink} strokeWidth={2} />
+        </Press>
+      ) : null}
       {edit?.editing ? (
         <Press mode="dim" onPress={edit.onCancel} style={styles.btn} accessibilityLabel="編集をやめる">
           <X size={20} color={t.ink2} strokeWidth={2} />
@@ -89,6 +103,29 @@ export function ViewerHeader({ file, onClose, edit }: { file: DFile; onClose: ()
   );
 }
 
+export function FullscreenExitButton({ onPress }: { onPress: () => void }) {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <Press
+      mode="dim"
+      onPress={onPress}
+      accessibilityLabel="フルスクリーンを終了"
+      style={[
+        styles.exitFs,
+        {
+          top: Math.max(insets.top, 12) + 8,
+          right: Math.max(insets.right, 12) + 12,
+          backgroundColor: t.glass,
+          borderColor: t.glassBrd,
+        },
+      ]}
+    >
+      <Minimize2 size={18} color={t.ink} strokeWidth={2} />
+    </Press>
+  );
+}
+
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
@@ -98,4 +135,14 @@ const styles = StyleSheet.create({
   },
   btn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   title: { flex: 1, minWidth: 0, paddingHorizontal: 6, flexDirection: 'row' },
+  exitFs: {
+    position: 'absolute',
+    zIndex: 20,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

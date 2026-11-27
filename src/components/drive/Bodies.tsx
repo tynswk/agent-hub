@@ -32,9 +32,10 @@ export function OpenInDrive({ file }: { file: DFile }) {
   );
 }
 
-export function ImageBody({ file, bottom }: { file: DFile; bottom: number }) {
+export function ImageBody({ file }: { file: DFile }) {
   const t = useTheme();
-  const { width, height } = useWindowDimensions();
+  const win = useWindowDimensions();
+  const [box, setBox] = useState({ w: win.width, h: win.height });
   const [headers, setHeaders] = useState<Record<string, string> | null>(null);
   useEffect(() => {
     authHeaders().then(setHeaders).catch(() => toast('読み込めませんでした'));
@@ -57,13 +58,17 @@ export function ImageBody({ file, bottom }: { file: DFile; bottom: number }) {
       centerContent
       showsVerticalScrollIndicator={false}
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={{ alignItems: 'center', justifyContent: 'center', minHeight: height - 200 - bottom }}
-      style={{ flex: 1, backgroundColor: t.paper2 }}
+      onLayout={(e) => {
+        const { width, height } = e.nativeEvent.layout;
+        if (width > 0 && height > 0) setBox({ w: width, h: height });
+      }}
+      contentContainerStyle={{ alignItems: 'center', justifyContent: 'center', minHeight: box.h }}
+      style={{ flex: 1, backgroundColor: t.paper }}
     >
       <Image
         source={source}
         contentFit="contain"
-        style={{ width, height: height - 200 }}
+        style={{ width: box.w, height: box.h }}
         onError={() => toast('読み込めませんでした')}
         accessibilityLabel={file.name}
       />
@@ -106,7 +111,7 @@ export function PdfBody({ file }: { file: DFile }) {
       originWhitelist={['file://*']}
       allowFileAccess
       allowingReadAccessToURL={uri.slice(0, uri.lastIndexOf('/') + 1)}
-      style={{ flex: 1, backgroundColor: t.paper2 }}
+      style={{ flex: 1, backgroundColor: t.paper }}
     />
   );
 }

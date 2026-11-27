@@ -1,6 +1,7 @@
 'use no memo';
 // md・テキスト/コード・HTML のビューア。表示／生の切替、編集、保存時の3方向マージ、15秒ごとの更新確認
 import { useFocusEffect } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
@@ -17,7 +18,7 @@ import { WebView } from 'react-native-webview';
 import { MdView, isRel } from '@/components/drive/MdView';
 import { MergeModal, type MergeAction, type MergeState } from '@/components/drive/MergeModal';
 import { RawText } from '@/components/drive/RawText';
-import { ViewerHeader } from '@/components/drive/ViewerHeader';
+import { FullscreenExitButton, ViewerHeader } from '@/components/drive/ViewerHeader';
 import { Loader } from '@/components/Loader';
 import { PillSegment } from '@/components/PillSegment';
 import { toast } from '@/components/Toast';
@@ -39,6 +40,7 @@ export function DocViewer({ file, kind }: { file: DFile; kind: K }) {
   const [text, setText] = useState<string | null>(null);
   const ver = useRef<string | null>(null);
   const [mode, setMode] = useState<'view' | 'raw'>('view');
+  const [fullscreen, setFullscreen] = useState(false);
   const [editing, setEditing] = useState(false);
   const editingRef = useRef(false);
   const [draft, setDraft] = useState('');
@@ -139,6 +141,7 @@ export function DocViewer({ file, kind }: { file: DFile; kind: K }) {
   const enterEdit = () => {
     if (editingRef.current || text == null || loadingRef.current) return;
     editingRef.current = true;
+    setFullscreen(false);
     editBase.current = text;
     editV.current = ver.current;
     setDraft(text);
@@ -312,26 +315,34 @@ export function DocViewer({ file, kind }: { file: DFile; kind: K }) {
     body = <RawText text={text} bottom={bottom} />;
   }
 
+  const fs = fullscreen && !editing;
   return (
-    <View style={{ flex: 1, backgroundColor: t.paper2 }}>
-      <ViewerHeader
-        file={f}
-        onClose={close}
-        edit={
-          editable && text != null
-            ? { editing, busy: saving, onEdit: enterEdit, onSave: () => void saveEdit(), onCancel: cancelEdit }
-            : undefined
-        }
-      />
-      {!editing ? (
-        <View style={styles.sub}>
-          <Text style={[styles.meta, { color: fr === 'fresh' ? t.fresh : t.ink2 }]} numberOfLines={1}>
-            {ago(f.t)}に更新{f.size != null ? ` ・ ${fmtSize(f.size)}` : ''}
-          </Text>
-          {kind !== 'code' ? <PillSegment width={124} options={modes} value={mode} onChange={setMode} /> : null}
-        </View>
+    <View style={{ flex: 1, backgroundColor: t.paper }}>
+      <StatusBar style={t.dark ? 'light' : 'dark'} hidden={fs} />
+      {!fs ? (
+        <>
+          <ViewerHeader
+            file={f}
+            onClose={close}
+            onFullscreen={text != null ? () => setFullscreen(true) : undefined}
+            edit={
+              editable && text != null
+                ? { editing, busy: saving, onEdit: enterEdit, onSave: () => void saveEdit(), onCancel: cancelEdit }
+                : undefined
+            }
+          />
+          {!editing ? (
+            <View style={styles.sub}>
+              <Text style={[styles.meta, { color: fr === 'fresh' ? t.fresh : t.ink2 }]} numberOfLines={1}>
+                {ago(f.t)}に更新{f.size != null ? ` ・ ${fmtSize(f.size)}` : ''}
+              </Text>
+              {kind !== 'code' ? <PillSegment width={124} options={modes} value={mode} onChange={setMode} /> : null}
+            </View>
+          ) : null}
+        </>
       ) : null}
-      <View style={{ flex: 1 }}>{body}</View>
+      <View style={{ flex: 1, paddingTop: fs && !(kind === 'html' && mode === 'view') ? insets.top : 0 }}>{body}</View>
+      {fs ? <FullscreenExitButton onPress={() => setFullscreen(false)} /> : null}
       <MergeModal state={merge} onChange={setMerge} onAction={(a) => void mergeAction(a)} />
     </View>
   );

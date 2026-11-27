@@ -96,11 +96,9 @@ export default function RootLayout() {
             <Stack.Screen
               name="viewer"
               options={{
-                presentation: SHEET_PRESENTATION,
+                presentation: 'fullScreenModal',
                 animation: Platform.OS === 'ios' ? undefined : 'slide_from_bottom',
-                sheetAllowedDetents: [1],
-                sheetGrabberVisible: false,
-                contentStyle: { backgroundColor: t.paper2 },
+                contentStyle: { backgroundColor: t.paper },
               }}
             />
             <Stack.Screen
