@@ -1,7 +1,7 @@
 'use no memo';
 import * as Clipboard from 'expo-clipboard';
 import { Check, Ellipsis, Maximize2, Minimize2, Pencil, X } from 'lucide-react-native';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FileName } from '@/components/drive/parts';
 import { GlassMenu } from '@/components/GlassMenu';
@@ -32,7 +32,8 @@ export function ViewerHeader({
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const top = insets.top;
+  // iPadのウインドウ操作ボタンが降りてくる領域を、ヘッダの上に確保する。
+  const top = insets.top + (Platform.OS === 'ios' && Platform.isPad ? 48 : 0);
 
   const copyPath = async () => {
     try {
