@@ -102,6 +102,14 @@ export default function RootLayout() {
               }}
             />
             <Stack.Screen
+              name="pc-viewer"
+              options={{
+                presentation: 'fullScreenModal',
+                animation: Platform.OS === 'ios' ? undefined : 'slide_from_bottom',
+                contentStyle: { backgroundColor: t.paper },
+              }}
+            />
+            <Stack.Screen
               name="limit"
               options={{
                 presentation: SHEET_PRESENTATION,

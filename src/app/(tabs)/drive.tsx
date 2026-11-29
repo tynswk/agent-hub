@@ -1,13 +1,13 @@
 'use no memo';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Ellipsis } from 'lucide-react-native';
+import { ChevronDown } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { RecentList } from '@/components/drive/RecentList';
+import { PcTreeList } from '@/components/drive/PcTreeList';
 import { TreeList } from '@/components/drive/TreeList';
 import { GlassMenu } from '@/components/GlassMenu';
 import { Loader } from '@/components/Loader';
-import { PillSegment } from '@/components/PillSegment';
 import { Press } from '@/components/Press';
 import { ScreenShell } from '@/components/ScreenShell';
 import { toast } from '@/components/Toast';
@@ -15,6 +15,7 @@ import { findByPath, getMeta } from '@/lib/drive/api';
 import { authStore, login } from '@/lib/drive/auth';
 import { driveLogout, driveUi, initDriveUi } from '@/lib/drive/data';
 import { openFile } from '@/lib/drive/open';
+import { fileLocation, pcTree } from '@/lib/pcTree';
 import { useTheme } from '@/theme';
 
 function LoginView() {
@@ -45,13 +46,25 @@ function LoginView() {
 }
 
 export default function DriveScreen() {
+  const t = useTheme();
   const auth = authStore.useStore();
   const ui = driveUi.useStore();
-  const params = useLocalSearchParams<{ id?: string; path?: string }>();
+  const params = useLocalSearchParams<{ id?: string; path?: string; pcRoot?: string; pcPath?: string }>();
+  const { place } = fileLocation.useStore();
 
   useEffect(() => {
     void initDriveUi();
   }, []);
+
+  useEffect(() => {
+    if (params.id || params.path) {
+      fileLocation.set({ place: 'google' });
+    } else if (typeof params.pcRoot === 'string' && params.pcRoot) {
+      pcTree.set({ target: { root: params.pcRoot, path: typeof params.pcPath === 'string' ? params.pcPath : '' } });
+      fileLocation.set({ place: 'pc' });
+      router.setParams({ pcRoot: undefined, pcPath: undefined });
+    }
+  }, [params.id, params.path, params.pcRoot, params.pcPath]);
 
   // agenthub://drive?path=… / ?id=…（id 優先）。未ログインならログイン後に開く
   useEffect(() => {
@@ -59,7 +72,7 @@ export default function DriveScreen() {
     const id = typeof params.id === 'string' ? params.id : '';
     const path = typeof params.path === 'string' ? params.path : '';
     if (!id && !path) return;
-    router.setParams({ id: undefined, path: undefined });
+    router.setParams({ id: undefined, path: undefined, pcRoot: undefined, pcPath: undefined });
     (async () => {
       try {
         const f = id ? await getMeta(id) : await findByPath(path);
@@ -72,44 +85,48 @@ export default function DriveScreen() {
     })();
   }, [auth.status, params.id, params.path]);
 
-  if (auth.status === 'loading') return <ScreenShell title="" />;
-  if (auth.status === 'out') {
-    return (
-      <ScreenShell title="Drive">
-        <LoginView />
-      </ScreenShell>
-    );
-  }
+  const places = [{ key: 'google', label: 'Google Drive' }, { key: 'pc', label: '自宅PC' }] as const;
+  const locationName = place === 'google' ? 'Google Drive' : '自宅PC';
   return (
     <ScreenShell
       title={
-        <PillSegment
-          width={200}
-          options={[
-            { key: 'recent', label: '最近の項目' },
-            { key: 'tree', label: 'ツリー' },
-          ]}
-          value={ui.mode}
-          onChange={(k) => driveUi.set({ mode: k })}
-        />
+        <GlassMenu selectedKey={place} width={190} items={places.map(({ key, label }) => ({
+          key, label, onSelect: () => { pcTree.set({ target: null }); fileLocation.set({ place: key }); },
+        }))}>
+          {(open) => (
+            <Press mode="dim" onPress={open} style={styles.menu} accessibilityRole="button" accessibilityLabel={'場所、' + locationName}>
+              <Text style={[styles.place, { color: t.ink }]}>{locationName}</Text>
+              <ChevronDown size={18} color={t.ink2} />
+            </Press>
+          )}
+        </GlassMenu>
       }
-      right={<MoreMenu />}
+      right={place === 'google' && auth.status === 'in' ? <DriveMenu mode={ui.mode} /> : undefined}
     >
-      {ui.mode === 'recent' ? <RecentList onOpen={openFile} /> : <TreeList onOpen={openFile} />}
+      {place === 'pc' ? <PcTreeList />
+        : auth.status === 'out' ? <LoginView />
+        : auth.status === 'loading' ? <View style={styles.center}><Loader /></View>
+        : ui.mode === 'recent' ? <RecentList onOpen={openFile} /> : <TreeList onOpen={openFile} />}
     </ScreenShell>
   );
 }
 
-function MoreMenu() {
+function DriveMenu({ mode }: { mode: 'recent' | 'tree' }) {
   const t = useTheme();
   return (
     <GlassMenu
-      items={[{ key: 'logout', label: 'ログアウト', onSelect: () => void driveLogout() }]}
+      selectedKey={mode}
+      items={[
+        { key: 'recent', label: '最近の項目', onSelect: () => driveUi.set({ mode: 'recent' }) },
+        { key: 'tree', label: 'ツリー', onSelect: () => driveUi.set({ mode: 'tree' }) },
+        { key: 'logout', label: 'ログアウト', danger: true, onSelect: () => void driveLogout() },
+      ]}
       width={190}
     >
       {(open) => (
-        <Press mode="dim" onPress={open} style={styles.more} accessibilityLabel="その他">
-          <Ellipsis size={22} color={t.ink} />
+        <Press mode="dim" onPress={open} style={styles.menu} accessibilityRole="button" accessibilityLabel="Google Driveの表示とアカウント">
+          <Text style={[styles.loginText, { color: t.ink }]}>{mode === 'recent' ? '最近の項目' : 'ツリー'}</Text>
+          <ChevronDown size={16} color={t.ink2} />
         </Press>
       )}
     </GlassMenu>
@@ -128,5 +145,6 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   loginText: { fontSize: 16, fontWeight: '600' },
-  more: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  menu: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  place: { fontSize: 20, fontWeight: '700' },
 });

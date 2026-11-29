@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect } from 'expo-router';
-import { Play, Plus } from 'lucide-react-native';
-import { useCallback, useMemo, useState } from 'react';
+import { FolderOpen, Play, Plus } from 'lucide-react-native';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { AppState, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import Animated, { LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,6 +9,8 @@ import { LimitRing } from '@/components/LimitRing';
 import { Loader } from '@/components/Loader';
 import { Press } from '@/components/Press';
 import { ScreenShell } from '@/components/ScreenShell';
+import { toast } from '@/components/Toast';
+import { ApiError, apiGet } from '@/lib/api';
 import {
   LIMITS_META,
   type Session,
@@ -29,7 +31,7 @@ const SLIDE = LinearTransition.duration(240);
 
 type Item = { t: 'sec'; key: string; label: string } | { t: 'row'; key: string; s: Session };
 
-function Row({ s, busy }: { s: Session; busy: boolean }) {
+function Row({ s, busy, onFolder }: { s: Session; busy: boolean; onFolder: (id: string) => void }) {
   const t = useTheme();
   const model = s.model && !s.model.startsWith('<') ? s.model : '';
   const fresh = isFresh(s.last_active);
@@ -49,6 +51,11 @@ function Row({ s, busy }: { s: Session; busy: boolean }) {
         ) : null}
       </View>
       <Text style={[styles.time, { color: fresh ? t.fresh : t.ink2 }]}>{ago(s.last_active)}</Text>
+      {s.kind === 'claude' && !s.isNew ? (
+        <Press mode="dim" style={styles.act} onPress={() => onFolder(s.id)} accessibilityRole="button" accessibilityLabel="作業フォルダを開く">
+          <FolderOpen size={18} color={t.ink2} />
+        </Press>
+      ) : null}
       <Press
         mode="dim"
         disabled={busy || !!s.isNew}
@@ -78,6 +85,22 @@ export default function SessionsScreen() {
   const lq = useLimits();
   const { pending, starting } = sessUi.useStore();
   const [refreshing, setRefreshing] = useState(false);
+  const folderRequest = useRef(0);
+  useFocusEffect(useCallback(() => () => { folderRequest.current += 1; }, []));
+  const openFolder = async (id: string) => {
+    const request = ++folderRequest.current;
+    try {
+      const location = await apiGet<{ root: string; path: string }>('/api/files/session?id=' + encodeURIComponent(id));
+      if (folderRequest.current === request) {
+        router.push({ pathname: '/(tabs)/drive', params: { pcRoot: location.root, pcPath: location.path } });
+      }
+    } catch (error) {
+      if (folderRequest.current !== request) return;
+      toast(error instanceof ApiError && error.status === 404
+        ? '開ける作業フォルダが見つかりません'
+        : 'PCの作業フォルダに接続できませんでした');
+    }
+  };
 
   // 前面にいる間だけ：一覧は30秒ごと、上限は5分ごと
   useFocusEffect(
@@ -179,7 +202,7 @@ export default function SessionsScreen() {
               {it.label}
             </Animated.Text>
           ) : (
-            <Row key={it.key} s={it.s} busy={keyOf(it.s) in pending} />
+            <Row key={it.key} s={it.s} busy={keyOf(it.s) in pending} onFolder={openFolder} />
           ),
         )}
         {!items.length ? (

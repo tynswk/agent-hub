@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Tabs, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { Tabs, usePathname, useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { MiniPlayer } from '@/components/drive/MiniPlayer';
 import { LAST_TAB_KEY, PillTabBar } from '@/components/PillTabBar';
@@ -11,6 +11,7 @@ const TABS = ['index', 'kakeibo', 'drive'];
 
 export default function TabsLayout() {
   const router = useRouter();
+  const launchPath = useRef(usePathname());
   useQuickActions();
   const [initial, setInitial] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -25,7 +26,7 @@ export default function TabsLayout() {
   useEffect(() => {
     if (!initial) return;
     const id = setTimeout(() => {
-      if (initial !== 'index') {
+      if (initial !== 'index' && launchPath.current === '/') {
         router.navigate(`/${initial}` as '/kakeibo' | '/drive');
       }
       setTimeout(() => {
@@ -48,9 +49,9 @@ export default function TabsLayout() {
             sceneStyle: { backgroundColor: 'transparent' },
           }}
         >
-          <Tabs.Screen name="index" />
-          <Tabs.Screen name="kakeibo" />
-          <Tabs.Screen name="drive" />
+          <Tabs.Screen name="index" options={{ title: 'セッション' }} />
+          <Tabs.Screen name="kakeibo" options={{ title: '家計簿' }} />
+          <Tabs.Screen name="drive" options={{ title: 'ファイル' }} />
         </Tabs>
         <MiniPlayer />
       </View>

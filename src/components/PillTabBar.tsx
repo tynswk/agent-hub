@@ -30,7 +30,7 @@ const ICONS = { index: Terminal, kakeibo: Wallet, drive: Folder } as const;
 const PAD = 5;
 const SPRING = { damping: 22, stiffness: 260, mass: 0.7 };
 
-export function PillTabBar({ state, navigateToTab }: BottomTabBarProps) {
+export function PillTabBar({ state, descriptors, navigateToTab }: BottomTabBarProps) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -133,6 +133,11 @@ export function PillTabBar({ state, navigateToTab }: BottomTabBarProps) {
             return (
               <View
                 key={route.key}
+                accessible
+                accessibilityRole="tab"
+                accessibilityLabel={descriptors[route.key].options.title ?? route.name}
+                accessibilityState={{ selected: focused }}
+                onAccessibilityTap={() => go(i)}
                 pointerEvents="none"
                 style={[styles.item, { left: PAD + i * step, top: PAD, width: step, height: pillH }]}
               >
