@@ -1,9 +1,9 @@
 // 端末側の控え（送信待ちのレシート画像・処理中ジョブ・手入力の未達分）と、その再送。
-// 画像はアプリの documentDirectory にファイルで置き、記録は expo-sqlite。サーバーが受け付けた確認が取れるまで消さない。
+// 画像はアプリの documentDirectory にファイルで置き、記録は outboxDb（ネイティブは expo-sqlite）。サーバーが受け付けた確認が取れるまで消さない。
 import * as FileSystem from 'expo-file-system/legacy';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as Haptics from 'expo-haptics';
-import * as SQLite from 'expo-sqlite';
+import * as Outbox from '@/lib/outboxDb';
 import { router } from 'expo-router';
 import { AppState } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
@@ -56,22 +56,6 @@ export function useLocal(): LocalState {
   );
 }
 
-let dbp: Promise<SQLite.SQLiteDatabase> | null = null;
-function db() {
-  if (!dbp) {
-    dbp = (async () => {
-      const d = await SQLite.openDatabaseAsync('kakeibo-outbox.db');
-      await d.execAsync(`
-        CREATE TABLE IF NOT EXISTS receipts (key TEXT PRIMARY KEY, uri TEXT NOT NULL, ts INTEGER NOT NULL);
-        CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY);
-        CREATE TABLE IF NOT EXISTS manual (mid TEXT PRIMARY KEY, payload TEXT NOT NULL, needs_category INTEGER NOT NULL DEFAULT 0);
-      `);
-      return d;
-    })();
-  }
-  return dbp;
-}
-
 const RECEIPT_DIR = (FileSystem.documentDirectory ?? '') + 'receipts/';
 
 // ---- 撮影・選択した画像を、長辺 2400px の JPEG にして控える
@@ -94,8 +78,7 @@ export async function stageReceipt(srcUri: string, w: number, h: number) {
   const dest = `${RECEIPT_DIR}${key}.jpg`;
   await FileSystem.copyAsync({ from: out.uri, to: dest });
   const rec: ReceiptRec = { key, uri: dest, ts: Date.now() };
-  const d = await db();
-  await d.runAsync('INSERT OR REPLACE INTO receipts (key, uri, ts) VALUES (?, ?, ?)', [rec.key, rec.uri, rec.ts]);
+  await Outbox.putReceipt(rec);
   setState({ receipts: [...state.receipts, rec] });
   void flushOutbox();
 }
@@ -116,13 +99,12 @@ export async function flushOutbox(showError = false) {
             setState({ sending: { ...state.sending, [rec.key]: r } });
         });
         if (!d.ok || !d.job_id) throw new Error(d.message || 'レシートの受付を確認できませんでした');
-        const dbh = await db();
-        await dbh.runAsync('INSERT OR IGNORE INTO jobs (id) VALUES (?)', [d.job_id]);
+        await Outbox.addJob(d.job_id);
         if (!state.jobs.includes(d.job_id)) {
           setState({ jobs: [...state.jobs, d.job_id] });
           void pollJob(d.job_id);
         }
-        await dbh.runAsync('DELETE FROM receipts WHERE key = ?', [rec.key]);
+        await Outbox.delReceipt(rec.key);
         FileSystem.deleteAsync(rec.uri, { idempotent: true }).catch(() => {});
         setState({ receipts: state.receipts.filter((x) => x.key !== rec.key) });
       } catch (e) {
@@ -168,8 +150,7 @@ async function pollJob(jobId: string) {
           });
         continue;
       }
-      const dbh = await db();
-      await dbh.runAsync('DELETE FROM jobs WHERE id = ?', [jobId]);
+      await Outbox.delJob(jobId);
       setState({
         jobs: state.jobs.filter((x) => x !== jobId),
         steps: omit(state.steps, jobId),
@@ -201,8 +182,7 @@ async function pollJob(jobId: string) {
 export async function retryReceipt(jobId: string) {
   const d = await apiPost<{ ok?: boolean; job_id?: string; message?: string }>(`/api/kakeibo/receipts/${jobId}/retry`);
   if (!d.ok) throw new Error(d.message || '再試行できませんでした');
-  const dbh = await db();
-  await dbh.runAsync('INSERT OR IGNORE INTO jobs (id) VALUES (?)', [jobId]);
+  await Outbox.addJob(jobId);
   if (!state.jobs.includes(jobId)) setState({ jobs: [...state.jobs, jobId] });
   void reloadPending();
   void pollJob(jobId);
@@ -215,18 +195,12 @@ export async function discardReceipt(jobId: string) {
 
 // ---- 手入力
 export async function saveManual(rec: ManualRec) {
-  const d = await db();
-  await d.runAsync('INSERT OR REPLACE INTO manual (mid, payload, needs_category) VALUES (?, ?, ?)', [
-    rec.payload.mid,
-    JSON.stringify(rec.payload),
-    rec.needsCategory ? 1 : 0,
-  ]);
+  await Outbox.putManual(rec);
   const rest = state.manual.filter((m) => m.payload.mid !== rec.payload.mid);
   setState({ manual: [...rest, rec] });
 }
 async function deleteManual(mid: string) {
-  const d = await db();
-  await d.runAsync('DELETE FROM manual WHERE mid = ?', [mid]);
+  await Outbox.delManual(mid);
   setState({ manual: state.manual.filter((m) => m.payload.mid !== mid) });
 }
 const setBusy = (mid: string, on: boolean) =>
@@ -303,15 +277,7 @@ let started = false;
 export async function initLocal() {
   if (started) return;
   started = true;
-  const d = await db();
-  const receipts = await d.getAllAsync<ReceiptRec>('SELECT key, uri, ts FROM receipts ORDER BY ts');
-  const jobs = (await d.getAllAsync<{ id: string }>('SELECT id FROM jobs')).map((r) => r.id);
-  const manual = (
-    await d.getAllAsync<{ payload: string; needs_category: number }>('SELECT payload, needs_category FROM manual')
-  ).map((r) => ({
-    payload: JSON.parse(r.payload) as ManualPayload,
-    needsCategory: !!r.needs_category,
-  }));
+  const { receipts, jobs, manual } = await Outbox.loadAll();
   setState({ receipts, jobs, manual });
   void retryAll();
   AppState.addEventListener('change', (s) => {
