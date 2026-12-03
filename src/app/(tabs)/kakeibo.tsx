@@ -30,8 +30,29 @@ import {
   usePending,
 } from '@/lib/kakeibo';
 import { capture } from '@/lib/capture';
-import { flushOutbox, openCategorySheet, retryAll, sendManual, useLocal } from '@/lib/local';
+import {
+  type JobStep,
+  discardReceipt,
+  flushOutbox,
+  openCategorySheet,
+  retryAll,
+  retryReceipt,
+  sendManual,
+  useLocal,
+} from '@/lib/local';
 import { BAR_H, HEADER_H, MONO, useTheme } from '@/theme';
+
+// ホストでの処理段階を、文言と全体のうちの位置（0〜1）にする
+function stepView(s: JobStep | undefined): [string, number] {
+  if (s?.step === 'read') return ['読み取り中', 0.2];
+  if (s?.step === 'classify') {
+    const total = s.total || 1;
+    const done = s.done ?? 0;
+    return [`分類中 ${Math.min(done + 1, total)}/${total}`, 0.6 + (0.3 * done) / total];
+  }
+  if (s?.step === 'record') return ['記録中', 0.95];
+  return ['受付済み', 0.1];
+}
 
 type Item =
   | { t: 'sec'; key: string; label: string }
@@ -102,7 +123,11 @@ export default function KakeiboScreen() {
     kkView.set({ day: next });
     if (next) {
       setTimeout(
-        () => listRef.current?.scrollToOffset({ offset: Math.max(0, headH.current - 8), animated: true }),
+        () =>
+          listRef.current?.scrollToOffset({
+            offset: Math.max(0, headH.current - 8),
+            animated: true,
+          }),
         60,
       );
     }
@@ -197,18 +222,41 @@ export default function KakeiboScreen() {
         </Press>
       </View>
 
-      {local.receipts.map((r) => (
-        <Press key={r.key} style={[styles.srow, rowBorder]} onPress={() => void flushOutbox(true)}>
-          <Clock size={19} color={t.fresh} />
-          <Text style={[styles.ttl, { color: t.ink, flex: 1 }]}>送信待ちのレシート</Text>
-        </Press>
-      ))}
-      {local.jobs.map((j) => (
-        <View key={j} style={[styles.srow, rowBorder]}>
-          <Loader />
-          <Text style={[styles.ttl, { color: t.ink, flex: 1 }]}>レシート処理中</Text>
-        </View>
-      ))}
+      {local.receipts.map((r) => {
+        const p = local.sending[r.key];
+        const sending = p !== undefined;
+        return (
+          <Press
+            key={r.key}
+            style={[styles.srow, rowBorder]}
+            onPress={() => {
+              if (!sending) void flushOutbox(true);
+            }}
+          >
+            {sending ? <Loader /> : <Clock size={19} color={t.fresh} />}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={[styles.ttl, { color: t.ink }]}>レシート</Text>
+              <Text style={[styles.sub, { color: t.ink2 }]}>
+                {sending ? `送信中 ${Math.round(p * 100)}%` : '送信待ち'}
+              </Text>
+            </View>
+            {sending ? <View style={[styles.prog, { backgroundColor: t.fresh, width: `${p * 100}%` }]} /> : null}
+          </Press>
+        );
+      })}
+      {local.jobs.map((j) => {
+        const [label, at] = stepView(local.steps[j]);
+        return (
+          <View key={j} style={[styles.srow, rowBorder]}>
+            <Loader />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={[styles.ttl, { color: t.ink }]}>レシート</Text>
+              <Text style={[styles.sub, { color: t.ink2 }]}>{label}</Text>
+            </View>
+            <View style={[styles.prog, { backgroundColor: t.fresh, width: `${at * 100}%` }]} />
+          </View>
+        );
+      })}
       {local.manual.map(({ payload, needsCategory }) => {
         const busy = local.busy.includes(payload.mid);
         const status = busy ? '登録中' : needsCategory ? '要確認' : '送信待ち';
@@ -243,18 +291,42 @@ export default function KakeiboScreen() {
         );
       })}
 
-      {pendingJobs.map((j) => (
-        <Press key={j.id} style={[styles.srow, rowBorder]} onPress={() => void openReview(j.id)}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={[styles.ttl, { color: t.ink }]} numberOfLines={1}>
-              {j.store || 'レシート'}
-            </Text>
-            <Text style={[styles.sub, { color: t.ink2 }]}>{j.date || ''}</Text>
-          </View>
-          {j.total != null ? <Text style={[styles.amt, { color: t.ink }]}>−{fmt(j.total)}</Text> : null}
-          <Text style={[styles.badge, { color: t.fresh, borderColor: t.fresh }]}>要確認</Text>
-        </Press>
-      ))}
+      {pendingJobs.map((j) =>
+        j.status === 'error' ? (
+          <SwipeRow
+            key={j.id}
+            onPress={() => void retryReceipt(j.id).catch((e) => toast((e as Error).message))}
+            onDelete={() => void discardReceipt(j.id).catch((e) => toast((e as Error).message))}
+          >
+            <View style={[styles.srow, rowBorder]}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={[styles.ttl, { color: t.ink }]}>レシート</Text>
+                <Text style={[styles.sub, { color: t.ink2, fontFamily: undefined }]} numberOfLines={1}>
+                  {j.error || '処理できませんでした'}
+                </Text>
+              </View>
+              <Text style={[styles.badge, { color: t.fresh, borderColor: t.fresh }]}>再試行</Text>
+            </View>
+          </SwipeRow>
+        ) : (
+          <SwipeRow
+            key={j.id}
+            onPress={() => void openReview(j.id)}
+            onDelete={() => void discardReceipt(j.id).catch((e) => toast((e as Error).message))}
+          >
+            <View style={[styles.srow, rowBorder]}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={[styles.ttl, { color: t.ink }]} numberOfLines={1}>
+                  {j.store || 'レシート'}
+                </Text>
+                <Text style={[styles.sub, { color: t.ink2 }]}>{j.date || ''}</Text>
+              </View>
+              {j.total != null ? <Text style={[styles.amt, { color: t.ink }]}>−{fmt(j.total)}</Text> : null}
+              <Text style={[styles.badge, { color: t.fresh, borderColor: t.fresh }]}>要確認</Text>
+            </View>
+          </SwipeRow>
+        ),
+      )}
 
       {data ? (
         <>
@@ -300,7 +372,10 @@ export default function KakeiboScreen() {
             </View>
           )
         }
-        contentContainerStyle={{ paddingTop: insets.top + HEADER_H, paddingBottom: BAR_H + insets.bottom + 48 }}
+        contentContainerStyle={{
+          paddingTop: insets.top + HEADER_H,
+          paddingBottom: BAR_H + insets.bottom + 48,
+        }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -344,8 +419,21 @@ export default function KakeiboScreen() {
 
 const styles = StyleSheet.create({
   nav: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  nbtn: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  mtitle: { fontSize: 15, fontWeight: '700', width: 98, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  nbtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mtitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    width: 98,
+    textAlign: 'center',
+    fontVariant: ['tabular-nums'],
+  },
   thisM: {
     height: 34,
     borderRadius: 17,
@@ -363,7 +451,13 @@ const styles = StyleSheet.create({
   },
   tot: { fontFamily: MONO, fontSize: 19 },
   bd: { fontFamily: MONO, fontSize: 11.5, textAlign: 'right' },
-  actrow: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 2 },
+  actrow: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 2,
+  },
   abtn: {
     flex: 1,
     flexDirection: 'row',
@@ -384,12 +478,37 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  prog: { position: 'absolute', left: 0, bottom: 0, height: 2 },
   ttl: { fontSize: 15 },
   sub: { fontSize: 11.5, marginTop: 2, fontFamily: MONO },
   amt: { fontFamily: MONO, fontSize: 14.5 },
-  badge: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1, fontSize: 11 },
-  sec: { paddingHorizontal: 16, paddingTop: 18, paddingBottom: 4, fontSize: 12, letterSpacing: 0.6 },
+  badge: {
+    borderWidth: 1,
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    fontSize: 11,
+  },
+  sec: {
+    paddingHorizontal: 16,
+    paddingTop: 18,
+    paddingBottom: 4,
+    fontSize: 12,
+    letterSpacing: 0.6,
+  },
   empty: { padding: 26, fontSize: 13.5 },
-  dayFilter: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingTop: 10 },
-  clear: { borderWidth: 1, borderRadius: 14, borderCurve: 'circular', paddingHorizontal: 10, paddingVertical: 3 },
+  dayFilter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+  },
+  clear: {
+    borderWidth: 1,
+    borderRadius: 14,
+    borderCurve: 'circular',
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
 });

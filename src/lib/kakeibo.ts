@@ -28,6 +28,8 @@ export type Cats = { expense: Cat[]; income: Cat[] };
 export type Group = { name?: string; amount?: number; category?: string; detail?: string };
 export type PendingJob = {
   id: string;
+  status?: string; // needs_review | error
+  error?: string | null;
   store?: string;
   date?: string;
   total?: number | null;

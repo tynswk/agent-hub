@@ -28,7 +28,7 @@ async function parse<T>(r: Response): Promise<T> {
 export async function apiGet<T>(path: string): Promise<T> {
   const mockJob = path.match(/^\/api\/kakeibo\/receipts\/(mock_[^/]+)$/);
   if (process.env.EXPO_PUBLIC_MOCK_WRITES === '1' && mockJob) {
-    const m = (require('@/lib/apiMock') as typeof import('@/lib/apiMock'));
+    const m = require('@/lib/apiMock') as typeof import('@/lib/apiMock');
     const status = m.mockPoll(mockJob[1]);
     await m.sleep(200);
     return { ok: true, id: mockJob[1], status } as T;
@@ -36,9 +36,11 @@ export async function apiGet<T>(path: string): Promise<T> {
   const r = await fetch(API_BASE + path);
   const d = await parse<T>(r);
   if (process.env.EXPO_PUBLIC_MOCK_WRITES === '1') {
-    const m = (require('@/lib/apiMock') as typeof import('@/lib/apiMock'));
-    if (path.startsWith('/api/kakeibo/entries?')) return m.overlayEntries(d as unknown as import('@/lib/apiMock').EntriesRes) as T;
-    if (path === '/api/sessions') return m.overlaySessions(d as unknown as { sessions?: import('@/lib/apiMock').Sess[] }) as T;
+    const m = require('@/lib/apiMock') as typeof import('@/lib/apiMock');
+    if (path.startsWith('/api/kakeibo/entries?'))
+      return m.overlayEntries(d as unknown as import('@/lib/apiMock').EntriesRes) as T;
+    if (path === '/api/sessions')
+      return m.overlaySessions(d as unknown as { sessions?: import('@/lib/apiMock').Sess[] }) as T;
     if (path === '/api/kakeibo/pending') {
       const p = d as unknown as { pending?: { id: string }[] };
       return { ...p, pending: m.mockPendingFilter(p.pending ?? []) } as T;
@@ -48,13 +50,9 @@ export async function apiGet<T>(path: string): Promise<T> {
 }
 
 // POST（JSON）。PUT/DELETE も同じ口で扱う。
-export async function apiSend<T>(
-  method: 'POST' | 'PUT' | 'DELETE',
-  path: string,
-  body?: unknown,
-): Promise<T> {
+export async function apiSend<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
   if (process.env.EXPO_PUBLIC_MOCK_WRITES === '1') {
-    const m = (require('@/lib/apiMock') as typeof import('@/lib/apiMock'));
+    const m = require('@/lib/apiMock') as typeof import('@/lib/apiMock');
     await m.sleep(700);
     return m.mockWrite(path, body) as T;
   }
@@ -68,22 +66,37 @@ export async function apiSend<T>(
 export const apiPost = <T>(path: string, body?: unknown) => apiSend<T>('POST', path, body);
 
 // レシート画像の送信（multipart、field `file`、`job_key`）。
+// iOS のバックグラウンドセッションで送り、アプリを閉じても OS が送信を続ける。
 export async function uploadReceipt(
   fileUri: string,
   jobKey: string,
+  onProgress?: (ratio: number) => void,
 ): Promise<{ ok: boolean; job_id?: string; message?: string }> {
   if (process.env.EXPO_PUBLIC_MOCK_WRITES === '1') {
-    const m = (require('@/lib/apiMock') as typeof import('@/lib/apiMock'));
-    await m.sleep(600);
+    const m = require('@/lib/apiMock') as typeof import('@/lib/apiMock');
+    for (let i = 1; i <= 10; i++) {
+      await m.sleep(120);
+      onProgress?.(i / 10);
+    }
     return { ok: true, job_id: m.mockJobId(jobKey) };
   }
-  const res = await FileSystem.uploadAsync(`${API_BASE}/api/kakeibo/receipts`, fileUri, {
-    httpMethod: 'POST',
-    uploadType: FileSystem.FileSystemUploadType.MULTIPART,
-    fieldName: 'file',
-    mimeType: 'image/jpeg',
-    parameters: { job_key: jobKey },
-  });
+  const task = FileSystem.createUploadTask(
+    `${API_BASE}/api/kakeibo/receipts`,
+    fileUri,
+    {
+      httpMethod: 'POST',
+      uploadType: FileSystem.FileSystemUploadType.MULTIPART,
+      sessionType: FileSystem.FileSystemSessionType.BACKGROUND,
+      fieldName: 'file',
+      mimeType: 'image/jpeg',
+      parameters: { job_key: jobKey },
+    },
+    (p) => {
+      if (p.totalBytesExpectedToSend > 0) onProgress?.(p.totalBytesSent / p.totalBytesExpectedToSend);
+    },
+  );
+  const res = await task.uploadAsync();
+  if (!res) throw new ApiError('送信が中断しました', 0);
   let d: { ok?: boolean; job_id?: string; message?: string } = {};
   try {
     d = JSON.parse(res.body);
@@ -96,7 +109,12 @@ export async function uploadReceipt(
   return { ok: !!d.ok, job_id: d.job_id, message: d.message };
 }
 
-export type StartRequest = { kind: string; model: string; effort: string; prompt: string };
+export type StartRequest = {
+  kind: string;
+  model: string;
+  effort: string;
+  prompt: string;
+};
 export type StartFile = { uri: string; name: string; mime: string };
 
 // セッションの新規起動。添付ありは multipart（フィールド名は PWA と同じ kind / model / effort / prompt / file）。
@@ -105,9 +123,12 @@ export async function startSession(
   file?: StartFile | null,
 ): Promise<{ ok?: boolean; message?: string }> {
   if (process.env.EXPO_PUBLIC_MOCK_WRITES === '1') {
-    const m = (require('@/lib/apiMock') as typeof import('@/lib/apiMock'));
+    const m = require('@/lib/apiMock') as typeof import('@/lib/apiMock');
     await m.sleep(2200);
-    return m.mockWrite('/api/sessions/start', req) as { ok?: boolean; message?: string };
+    return m.mockWrite('/api/sessions/start', req) as {
+      ok?: boolean;
+      message?: string;
+    };
   }
   if (!file) return apiPost('/api/sessions/start', req);
   const res = await FileSystem.uploadAsync(`${API_BASE}/api/sessions/start`, file.uri, {
