@@ -11,7 +11,7 @@ import {
   resolvePath,
 } from '@/lib/drive/api';
 import { authStore, logout } from '@/lib/drive/auth';
-import { jget, jset } from '@/lib/drive/cache';
+import { dk, jget, jset } from '@/lib/drive/cache';
 import { createStore } from '@/lib/kakeibo';
 
 export const ALL = 'マイドライブ全体';
@@ -30,7 +30,7 @@ const renamed = (p: string) => (p === 'Claude' ? ROOT : p.startsWith('Claude/') 
 
 export async function initDriveUi() {
   if (driveUi.get().ready) return;
-  const sc = await AsyncStorage.getItem('dv_scope');
+  const sc = await AsyncStorage.getItem(dk('dv_scope'));
   const pins = await jget<string[]>('dv_pins');
   driveUi.set({ scope: sc ? renamed(sc) : ROOT, ready: true });
   if (Array.isArray(pins)) pinStore.set({ pins: pins.map(renamed) });
@@ -39,7 +39,7 @@ export async function initDriveUi() {
 export function setScope(scope: string) {
   driveUi.set({ scope, query: '' });
   recentStore.set({ pending: 0, items: recentMem.get(scope) ?? null });
-  void AsyncStorage.setItem('dv_scope', scope);
+  void AsyncStorage.setItem(dk('dv_scope'), scope);
   void loadRecent(true);
 }
 export function togglePin(path: string) {

@@ -5,6 +5,7 @@
 // 別オリジン（localhost 等）では Worker に弾かれるので、本番ホストと同一オリジンで配信したときだけ動く。
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createStore } from '@/lib/kakeibo';
+import { dk } from './cache';
 
 export const DRIVE_MOCK = process.env.EXPO_PUBLIC_DRIVE_MOCK === '1';
 const WORKER = 'https://drive-viewer-auth.tynswk.workers.dev';
@@ -113,6 +114,6 @@ export async function logout() {
   // drive-viewer と共有しているので、こちらでログアウトすると /drive/ もログアウトになる
   for (const k of [K_REFRESH, K_ACCESS, K_EXP]) ls.del(k);
   const keys = await AsyncStorage.getAllKeys();
-  await AsyncStorage.multiRemove(keys.filter((k) => CACHE_PREFIXES.some((p) => k.startsWith(p))));
+  await AsyncStorage.multiRemove(keys.filter((k) => CACHE_PREFIXES.some((p) => k.startsWith(dk(p)))));
   authStore.set({ status: 'out' });
 }

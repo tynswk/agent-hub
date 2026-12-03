@@ -2,15 +2,20 @@
 // 失敗しても動作は止めない（読めなければ「無かった」扱い、書けなければ捨てる）。
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system/legacy';
+import { Platform } from 'react-native';
 
 const DIR = (FileSystem.cacheDirectory ?? '') + 'drive/v1/';
 const BODY_MAX = 30 * 1048576;
 const BODY_TOTAL = 150 * 1048576;
 const IDX = 'dv_bodies';
 
+// Web の AsyncStorage は localStorage そのもので、同一オリジンの drive-viewer（/drive/）が同名の dv_* キーを使う。
+// 形式が違うので互いに壊さないよう、Web だけ接頭辞を付ける。ネイティブは従来のキーのまま。
+export const dk = (key: string) => (Platform.OS === 'web' ? 'ah:' + key : key);
+
 export async function jget<T>(key: string): Promise<T | undefined> {
   try {
-    const s = await AsyncStorage.getItem(key);
+    const s = await AsyncStorage.getItem(dk(key));
     return s ? (JSON.parse(s) as T) : undefined;
   } catch {
     return undefined;
@@ -18,7 +23,7 @@ export async function jget<T>(key: string): Promise<T | undefined> {
 }
 export async function jset(key: string, v: unknown) {
   try {
-    await AsyncStorage.setItem(key, JSON.stringify(v));
+    await AsyncStorage.setItem(dk(key), JSON.stringify(v));
   } catch (e) {
     console.warn('cache', e);
   }

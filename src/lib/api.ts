@@ -1,5 +1,6 @@
 // pwa_api への通信。書き込み系は EXPO_PUBLIC_MOCK_WRITES=1 のときネットワークに出さず、ローカルで成功応答を返す。
 import * as FileSystem from 'expo-file-system/legacy';
+import { sendReceiptFile } from '@/lib/receiptUpload';
 
 export const API_BASE = (process.env.EXPO_PUBLIC_API_BASE ?? '').replace(/\/$/, '');
 
@@ -66,7 +67,7 @@ export async function apiSend<T>(method: 'POST' | 'PUT' | 'DELETE', path: string
 export const apiPost = <T>(path: string, body?: unknown) => apiSend<T>('POST', path, body);
 
 // レシート画像の送信（multipart、field `file`、`job_key`）。
-// iOS のバックグラウンドセッションで送り、アプリを閉じても OS が送信を続ける。
+// 送り方は receiptUpload(.web).ts（iOS はバックグラウンドセッション、Web は FormData）。
 export async function uploadReceipt(
   fileUri: string,
   jobKey: string,
@@ -80,22 +81,7 @@ export async function uploadReceipt(
     }
     return { ok: true, job_id: m.mockJobId(jobKey) };
   }
-  const task = FileSystem.createUploadTask(
-    `${API_BASE}/api/kakeibo/receipts`,
-    fileUri,
-    {
-      httpMethod: 'POST',
-      uploadType: FileSystem.FileSystemUploadType.MULTIPART,
-      sessionType: FileSystem.FileSystemSessionType.BACKGROUND,
-      fieldName: 'file',
-      mimeType: 'image/jpeg',
-      parameters: { job_key: jobKey },
-    },
-    (p) => {
-      if (p.totalBytesExpectedToSend > 0) onProgress?.(p.totalBytesSent / p.totalBytesExpectedToSend);
-    },
-  );
-  const res = await task.uploadAsync();
+  const res = await sendReceiptFile(`${API_BASE}/api/kakeibo/receipts`, fileUri, jobKey, onProgress);
   if (!res) throw new ApiError('送信が中断しました', 0);
   let d: { ok?: boolean; job_id?: string; message?: string } = {};
   try {

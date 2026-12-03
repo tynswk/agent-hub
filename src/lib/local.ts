@@ -1,9 +1,8 @@
 // 端末側の控え（送信待ちのレシート画像・処理中ジョブ・手入力の未達分）と、その再送。
 // 画像はアプリの documentDirectory にファイルで置き、記録は outboxDb（ネイティブは expo-sqlite）。サーバーが受け付けた確認が取れるまで消さない。
-import * as FileSystem from 'expo-file-system/legacy';
-import * as ImageManipulator from 'expo-image-manipulator';
 import * as Haptics from 'expo-haptics';
 import * as Outbox from '@/lib/outboxDb';
+import { deleteReceiptImage, saveReceiptImage } from '@/lib/receiptFile';
 import { router } from 'expo-router';
 import { AppState } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
@@ -56,27 +55,10 @@ export function useLocal(): LocalState {
   );
 }
 
-const RECEIPT_DIR = (FileSystem.documentDirectory ?? '') + 'receipts/';
-
-// ---- 撮影・選択した画像を、長辺 2400px の JPEG にして控える
+// ---- 撮影・選択した画像を、長辺 2400px の JPEG にして控える（保存先は receiptFile(.web).ts）
 export async function stageReceipt(srcUri: string, w: number, h: number) {
-  const long = Math.max(w, h);
-  const ctx = ImageManipulator.ImageManipulator.manipulate(srcUri);
-  if (long > 2400) {
-    const k = 2400 / long;
-    ctx.resize(w >= h ? { width: Math.round(w * k) } : { height: Math.round(h * k) });
-  }
-  const img = await ctx.renderAsync();
-  const out = await img.saveAsync({
-    format: ImageManipulator.SaveFormat.JPEG,
-    compress: 0.85,
-  });
-  await FileSystem.makeDirectoryAsync(RECEIPT_DIR, {
-    intermediates: true,
-  }).catch(() => {});
   const key = newMid();
-  const dest = `${RECEIPT_DIR}${key}.jpg`;
-  await FileSystem.copyAsync({ from: out.uri, to: dest });
+  const dest = await saveReceiptImage(srcUri, w, h, key);
   const rec: ReceiptRec = { key, uri: dest, ts: Date.now() };
   await Outbox.putReceipt(rec);
   setState({ receipts: [...state.receipts, rec] });
@@ -105,7 +87,7 @@ export async function flushOutbox(showError = false) {
           void pollJob(d.job_id);
         }
         await Outbox.delReceipt(rec.key);
-        FileSystem.deleteAsync(rec.uri, { idempotent: true }).catch(() => {});
+        deleteReceiptImage(rec.uri);
         setState({ receipts: state.receipts.filter((x) => x.key !== rec.key) });
       } catch (e) {
         lastSendError = (e as Error)?.message || '送信エラー';
