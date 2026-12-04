@@ -65,6 +65,11 @@
 - 最近：範囲は祖先からクライアント側で判定。前面の間だけ15秒ごとに先頭ページを見て「新着 N 件」。ツリー：開いたフォルダの中身を平らにした FlashList。フォルダ長押しで GlassMenu（ピン留め）。ピンは AsyncStorage `dv_pins`（ログアウトでも残す）。
 - ビューアは `/viewer?id=`（全プラットフォームで `fullScreenModal`、iPad でも小窓にならず全面表示。PDF・画像・md・コード・HTML はヘッダの最大化ボタンでヘッダ・更新日時・ステータスバーも隠す没入フルスクリーンに切替可能）。md は react-native-marked（相対リンクは baseUrl `dvrel:` を付けて判別し、findByPath で開く）。保存は PATCH、版が変わっていれば MergeModal。HTML は WebView（`originWhitelist=['*']` ＋ onShouldStartLoadWithRequest で about:/data: 以外を止める。許可リストを about:blank だけにすると RN が外部ブラウザへ渡してしまうため）。PDF は iOS のみ WebView（file://）、Android は「Driveで開く」。
 - 動画・音声：expo-video。ヘッダ付き VideoSource。残り5分を切ったら新しいトークンで再生元を作り直し、位置・速度を引き継ぐ。ミニプレーヤーは (tabs)/_layout に置きタブをまたいで残る。
+- 音声（ADR-0028）：一覧・md内リンクのタップは `openFile` が全画面を開かず `openMedia` だけ行い、ミニバーで再生する（動画は従来どおり全画面）。展開はミニバーのタップ／上スワイプ（`openViewer`）。ジャケットを下へ引くと全画面が閉じる。ミニバーは左右80px超のスワイプで停止。
+- 戻し・送り：`skipBy(sec)`、秒数は `skipStore`（AsyncStorage `dv_skip`、戻し・送り別、既定10）。長押しで GlassMenu（5・10・15・30・指定…、指定は iOS の Alert.prompt で1〜600秒）。ミニバーは戻し・再生・送り、全画面は再生の左右。
+- ループ：Repeat のタップでオン／オフ（`dv_loop:<id>`）、長押しで区間 A-B の編集（取っ手・今の位置を A/B・消去・完了。最小幅0.5秒、`dv_ab:<id>`、開くと復元）。区間なしは `player.loop`、区間ありは timeUpdate（0.05秒間隔）で B 到達時に A へ戻す。
+- 速度スライダー：0.5〜2.0倍・0.05刻み、0.25ごとの目盛りで触覚、1.0に吸着、ダブルタップで1.0。ネイティブ部品は増やさず gesture-handler＋reanimated。
+- ミニバーの質感：`getGlass()`（`src/lib/glass.ts`）が `ExpoGlassEffect` モジュールの有無と Liquid Glass 可否を確かめ、使えれば GlassView、なければ BlurView＋`glassThin`＋上縁ハイライト。
 - ディープリンク：`agenthub://drive?path=…` / `?id=…`（id 優先）。未ログインなら params を保持し、ログイン後に開く。
 - 確認用モック：`EXPO_PUBLIC_DRIVE_MOCK=1`。
 - 更新の追従：ビューアを開いている間15秒ごとに版を確認し、変わっていれば自動で再読込（編集中はトーストだけ）。Toast に操作ボタンが無いため PWA の「再読込」ボタンは置いていない。

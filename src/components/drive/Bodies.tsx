@@ -2,6 +2,11 @@
 // 画像・PDF・動画/音声・その他のビューア本体
 import { Image } from 'expo-image';
 import { ExternalLink, Music, Pause, Play } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import { scheduleOnRN } from 'react-native-worklets';
+import { AbEditBar, LoopButton, SeekBar, SpeedSlider } from '@/components/drive/AudioControls';
+import { SkipButton } from '@/components/drive/SkipButton';
 import { VideoView } from 'expo-video';
 import { useEffect, useState } from 'react';
 import { Linking, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -11,8 +16,7 @@ import { Press } from '@/components/Press';
 import { toast } from '@/components/Toast';
 import { type DFile, authHeaders, contentUrl, downloadToCache, getVersion } from '@/lib/drive/api';
 import { getBody } from '@/lib/drive/cache';
-import { media, openMedia, seekTo, setRate, togglePlay } from '@/lib/drive/media';
-import { mmss } from '@/lib/drive/util';
+import { exitAbEdit, media, openMedia, togglePlay } from '@/lib/drive/media';
 import { useTheme } from '@/theme';
 
 export const driveUrl = (f: DFile) => `https://drive.google.com/file/d/${encodeURIComponent(f.id)}/view`;
@@ -116,37 +120,6 @@ export function PdfBody({ file }: { file: DFile }) {
   );
 }
 
-const RATES = [0.75, 1, 1.25, 1.5, 1.8, 2];
-
-function SeekBar() {
-  const t = useTheme();
-  const m = media.useStore();
-  const [w, setW] = useState(1);
-  const frac = m.duration > 0 ? Math.min(1, m.time / m.duration) : 0;
-  const seek = (x: number) => {
-    if (m.duration > 0) seekTo((Math.max(0, Math.min(w, x)) / w) * m.duration);
-  };
-  return (
-    <View>
-      <View
-        onLayout={(e) => setW(e.nativeEvent.layout.width)}
-        onStartShouldSetResponder={() => true}
-        onResponderGrant={(e) => seek(e.nativeEvent.locationX)}
-        onResponderMove={(e) => seek(e.nativeEvent.locationX)}
-        style={{ height: 28, justifyContent: 'center' }}
-      >
-        <View style={[styles.track, { backgroundColor: t.line }]}>
-          <View style={{ width: `${frac * 100}%`, height: 4, borderRadius: 2, backgroundColor: t.fresh }} />
-        </View>
-      </View>
-      <View style={styles.times}>
-        <Text style={[styles.time, { color: t.ink2 }]}>{mmss(m.time)}</Text>
-        <Text style={[styles.time, { color: t.ink2 }]}>{mmss(m.duration)}</Text>
-      </View>
-    </View>
-  );
-}
-
 export function MediaBody({ file }: { file: DFile }) {
   const t = useTheme();
   const m = media.useStore();
@@ -154,9 +127,24 @@ export function MediaBody({ file }: { file: DFile }) {
   useEffect(() => {
     media.set({ viewerOpen: true });
     void openMedia(file);
-    return () => media.set({ viewerOpen: false });
+    return () => {
+      media.set({ viewerOpen: false });
+      exitAbEdit();
+    };
   }, [file]);
   const mine = m.file?.id === file.id;
+  const closeViewer = () => {
+    if (router.canGoBack()) router.back();
+  };
+  // ジャケット領域を下へ引いて畳む（fullScreenModal は OS の下スワイプで閉じないため自前）
+  const down = usePanGesture({
+    activeOffsetY: [-12, 12],
+    failOffsetX: [-16, 16],
+    onDeactivate: (e) => {
+      'worklet';
+      if (e.translationY > 80) scheduleOnRN(closeViewer);
+    },
+  });
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
       {isVideo ? (
@@ -173,15 +161,22 @@ export function MediaBody({ file }: { file: DFile }) {
           <View style={[styles.video, { backgroundColor: '#000' }]} />
         )
       ) : (
-        <View style={[styles.art, { backgroundColor: t.field, borderColor: t.glassBrd }]}>
-          <Music size={54} color={t.ink2} strokeWidth={1.5} />
-        </View>
+        <GestureDetector gesture={down}>
+          <View style={styles.artArea}>
+            <View style={[styles.art, { backgroundColor: t.field, borderColor: t.glassBrd }]}>
+              <Music size={54} color={t.ink2} strokeWidth={1.5} />
+            </View>
+          </View>
+        </GestureDetector>
       )}
       <View style={{ paddingHorizontal: 20, paddingTop: 14, gap: 14 }}>
         {!isVideo ? (
           <>
             <SeekBar />
-            <View style={{ alignItems: 'center' }}>
+            <AbEditBar />
+            <View style={styles.transport}>
+              <LoopButton />
+              <SkipButton dir="back" />
               <Press
                 mode="dim"
                 onPress={togglePlay}
@@ -194,27 +189,12 @@ export function MediaBody({ file }: { file: DFile }) {
                   <Play size={26} color={t.ink} fill={t.ink} style={{ marginLeft: 3 }} />
                 )}
               </Press>
+              <SkipButton dir="fwd" />
+              <View style={{ width: 44 }} />
             </View>
           </>
         ) : null}
-        <View style={styles.chips}>
-          {RATES.map((r) => {
-            const on = m.rate === r;
-            return (
-              <Press
-                key={r}
-                mode="dim"
-                onPress={() => setRate(r)}
-                style={[
-                  styles.chip,
-                  { borderColor: on ? t.fresh : t.glassBrd, backgroundColor: on ? t.pillOn : t.field },
-                ]}
-              >
-                <Text style={{ color: on ? t.fresh : t.ink2, fontSize: 14, fontWeight: '700' }}>{r}×</Text>
-              </Press>
-            );
-          })}
-        </View>
+        <SpeedSlider />
       </View>
     </ScrollView>
   );
@@ -243,10 +223,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  track: { height: 4, borderRadius: 2, overflow: 'hidden' },
-  times: { flexDirection: 'row', justifyContent: 'space-between' },
-  time: { fontSize: 12.5, fontVariant: ['tabular-nums'] },
+  artArea: { paddingBottom: 16 },
+  transport: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 },
   play: { width: 64, height: 64, borderRadius: 32, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
-  chip: { minWidth: 56, height: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
 });

@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { toast } from '@/components/Toast';
 import { type DFile, authHeaders, contentUrl } from '@/lib/drive/api';
 import { forceRefresh, tokenLeftMs } from '@/lib/drive/auth';
+import { jget, jset } from '@/lib/drive/cache';
 import { createStore } from '@/lib/kakeibo';
 
 // 再生中のファイルIDだけ（一覧の行が毎回再描画されないよう、時刻の更新とは分ける）
@@ -22,7 +23,24 @@ export const media = createStore({
   rate: 1,
   viewerOpen: false,
   rebuilds: 0,
+  loop: false,
+  ab: null as Ab | null,
+  abEdit: false,
 });
+
+export type Ab = { a: number; b: number };
+export const AB_MIN = 0.5;
+
+// 戻し・送りの秒数（端末に保存）
+export const skipStore = createStore({ back: 10, fwd: 10 });
+export function setSkip(dir: 'back' | 'fwd', sec: number) {
+  skipStore.set({ [dir]: sec });
+  void jset('dv_skip', skipStore.get());
+}
+async function loadSkip() {
+  const v = await jget<{ back?: number; fwd?: number }>('dv_skip');
+  if (v) skipStore.set({ back: v.back && v.back > 0 ? v.back : 10, fwd: v.fwd && v.fwd > 0 ? v.fwd : 10 });
+}
 
 async function sourceOf(f: DFile): Promise<VideoSource> {
   const metadata = { title: f.name };
@@ -51,9 +69,15 @@ function whenReady(p: VideoPlayer, ms = 8000) {
 export async function openMedia(f: DFile) {
   const { player, file } = media.get();
   if (!player || file?.id === f.id) return;
-  media.set({ file: f, time: 0, duration: 0, playing: false, rate: 1 });
+  media.set({ file: f, time: 0, duration: 0, playing: false, rate: 1, loop: false, ab: null, abEdit: false });
   nowPlaying.set({ id: f.id });
+  syncLoop();
   try {
+    const [ab, loop] = await Promise.all([jget<Ab>('dv_ab:' + f.id), jget<boolean>('dv_loop:' + f.id)]);
+    if (media.get().file?.id !== f.id) return;
+    const okAb = ab && ab.b - ab.a >= AB_MIN ? ab : null;
+    media.set({ ab: okAb, loop: !!loop });
+    syncLoop();
     await player.replaceAsync(await sourceOf(f));
     player.playbackRate = 1;
     player.play();
@@ -64,8 +88,9 @@ export async function openMedia(f: DFile) {
 }
 export function stopMedia() {
   const { player } = media.get();
-  media.set({ file: null, playing: false, time: 0, duration: 0 });
+  media.set({ file: null, playing: false, time: 0, duration: 0, loop: false, ab: null, abEdit: false });
   nowPlaying.set({ id: '' });
+  syncLoop();
   if (!player) return;
   player.pause();
   void player.replaceAsync(null).catch(() => undefined);
@@ -86,6 +111,49 @@ export function seekTo(t: number) {
   if (p) p.currentTime = Math.max(0, t);
   media.set({ time: t });
 }
+// 現在位置から sec 秒動かす（0〜duration に丸める）
+export function skipBy(sec: number) {
+  const { player, duration, time } = media.get();
+  if (!player) return;
+  const cur = player.currentTime || time;
+  const max = duration > 0 ? duration : Infinity;
+  seekTo(Math.max(0, Math.min(max, cur + sec)));
+}
+
+// ループの設定をプレーヤーへ反映する。区間ループ中だけ時刻通知を細かくする
+export function syncLoop() {
+  const { player, loop, ab } = media.get();
+  if (!player) return;
+  player.loop = loop && !ab;
+  player.timeUpdateEventInterval = loop && ab ? 0.05 : 0.5;
+}
+export function setLoop(on: boolean) {
+  const { file } = media.get();
+  media.set({ loop: on });
+  syncLoop();
+  if (file) void jset('dv_loop:' + file.id, on);
+}
+// persist=false はドラッグ中（離したときに true で保存する）
+export function setAb(ab: Ab | null, persist = true) {
+  const { file } = media.get();
+  media.set({ ab });
+  syncLoop();
+  if (persist && file) void jset('dv_ab:' + file.id, ab);
+}
+export function enterAbEdit() {
+  const { ab, time, duration } = media.get();
+  if (!ab) {
+    let a = time;
+    const b = duration > 0 ? Math.min(duration, a + 10) : a + 10;
+    if (b - a < AB_MIN) a = Math.max(0, b - AB_MIN);
+    setAb({ a, b });
+  }
+  setLoop(true);
+  media.set({ abEdit: true });
+}
+export function exitAbEdit() {
+  media.set({ abEdit: false });
+}
 
 let rebuilding = false;
 // 新しいトークンで再生元を作り直す。位置・速度・再生状態は引き継ぐ
@@ -102,6 +170,7 @@ export async function rebuildSource() {
     await whenReady(player);
     player.currentTime = t;
     player.playbackRate = rate;
+    syncLoop();
     if (was) player.play();
     media.set({ rebuilds: media.get().rebuilds + 1 });
     console.log('[media] rebuilt at', t.toFixed(1), 'rate', rate);
@@ -123,9 +192,23 @@ export function MediaHost() {
   useEffect(() => {
     media.set({ player });
     const a = player.addListener('playingChange', ({ isPlaying }) => media.set({ playing: isPlaying }));
-    const b = player.addListener('timeUpdate', ({ currentTime }) =>
-      media.set({ time: currentTime, duration: player.duration }),
-    );
+    const b = player.addListener('timeUpdate', ({ currentTime }) => {
+      const { loop, ab } = media.get();
+      if (loop && ab && currentTime >= ab.b) {
+        player.currentTime = ab.a;
+        media.set({ time: ab.a, duration: player.duration });
+        return;
+      }
+      media.set({ time: currentTime, duration: player.duration });
+    });
+    const d = player.addListener('playToEnd', () => {
+      const { loop, ab } = media.get();
+      if (loop && ab) {
+        player.currentTime = ab.a;
+        player.play();
+      }
+    });
+    void loadSkip();
     const c = player.addListener('statusChange', ({ status }) => {
       if (status === 'error') toast('再生できませんでした');
       if (status === 'readyToPlay') media.set({ duration: player.duration });
@@ -137,6 +220,7 @@ export function MediaHost() {
       a.remove();
       b.remove();
       c.remove();
+      d.remove();
       clearInterval(timer);
     };
   }, [player]);
