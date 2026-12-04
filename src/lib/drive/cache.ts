@@ -6,7 +6,8 @@ import { Platform } from 'react-native';
 
 const DIR = (FileSystem.cacheDirectory ?? '') + 'drive/v1/';
 const BODY_MAX = 30 * 1048576;
-const BODY_TOTAL = 150 * 1048576;
+const BODY_TOTAL = 500 * 1048576;
+export const AUDIO_MAX = 100 * 1048576; // 再生した音声は1件この大きさまで残す（ADR-0028 §6）
 const IDX = 'dv_bodies';
 
 // Web の AsyncStorage は localStorage そのもので、同一オリジンの drive-viewer（/drive/）が同名の dv_* キーを使う。
@@ -49,11 +50,11 @@ export async function getBody(id: string): Promise<{ version: string; path: stri
 }
 
 // すでにファイルとして置いたもの（PDF のダウンロード等）を索引に載せ、上限を超えたら古いものから消す
-export async function registerBody(id: string, version: string, path: string) {
+export async function registerBody(id: string, version: string, path: string, max = BODY_MAX) {
   const info = await FileSystem.getInfoAsync(path).catch(() => null);
   if (!info?.exists) return;
   const bytes = 'size' in info ? info.size : 0;
-  if (bytes > BODY_MAX) {
+  if (bytes > max) {
     await FileSystem.deleteAsync(path, { idempotent: true }).catch(() => undefined);
     return;
   }

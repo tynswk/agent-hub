@@ -288,7 +288,7 @@ export async function authHeaders(minLeft = 0) {
 }
 
 // PDF などをキャッシュのファイルへ落とす。返り値はローカルの file:// パス
-export async function downloadToCache(f: DFile, ext: string, version: string): Promise<string> {
+export async function downloadToCache(f: DFile, ext: string, version: string, max?: number): Promise<string> {
   await ensureDir();
   const path = bodyPath(f.id, ext);
   if (process.env.EXPO_PUBLIC_DRIVE_MOCK === '1') {
@@ -303,6 +303,6 @@ export async function downloadToCache(f: DFile, ext: string, version: string): P
       throw new DriveError(`Drive ${r.status} media`, r.status);
     }
   }
-  await registerBody(f.id, version, path);
+  await registerBody(f.id, version, path, max);
   return path;
 }

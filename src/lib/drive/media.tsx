@@ -4,10 +4,10 @@
 import { type VideoPlayer, type VideoSource, useVideoPlayer } from 'expo-video';
 import { useEffect } from 'react';
 import { toast } from '@/components/Toast';
-import { type DFile, authHeaders, contentUrl } from '@/lib/drive/api';
+import { type DFile, authHeaders, contentUrl, downloadToCache, getVersion } from '@/lib/drive/api';
 import { forceRefresh, tokenLeftMs } from '@/lib/drive/auth';
-import { jget, jset } from '@/lib/drive/cache';
-import { localBody } from '@/lib/drive/offline';
+import { AUDIO_MAX, jget, jset } from '@/lib/drive/cache';
+import { extOf, localBody } from '@/lib/drive/offline';
 import { createStore } from '@/lib/kakeibo';
 
 // 再生中のファイルIDだけ（一覧の行が毎回再描画されないよう、時刻の更新とは分ける）
@@ -49,9 +49,31 @@ async function sourceOf(f: DFile): Promise<VideoSource> {
     const assetId = require('../../../assets/mock/sample.mp4') as number;
     return { assetId, metadata };
   }
+  // 保存庫は常に、キャッシュは版が合うときだけ手元から鳴らす
   const local = await localBody(f.id);
-  if (local?.offline) return { uri: local.path, metadata };
+  if (local && (local.offline || !f.version || local.version === f.version)) {
+    srcLocal = true;
+    return { uri: local.path, metadata };
+  }
+  srcLocal = false;
   return { uri: contentUrl(f.id), headers: await authHeaders(REBUILD_LEFT_MS), metadata };
+}
+
+// 再生元が手元のファイルか（手元ならトークン期限での作り直しは要らない）
+let srcLocal = false;
+
+// ストリーミングで鳴らし始めた音声を裏でキャッシュへ落とし、落ち終わったら手元へ切り替える（ADR-0028 §6）
+async function cacheAndSwap(f: DFile) {
+  if (srcLocal || !f.mimeType.startsWith('audio/')) return;
+  if (f.size != null && f.size > AUDIO_MAX) return;
+  try {
+    const version = f.version ?? (await getVersion(f.id)).version;
+    await downloadToCache(f, extOf(f), version, AUDIO_MAX);
+    if (media.get().file?.id !== f.id || srcLocal) return;
+    await rebuildSource(false);
+  } catch (e) {
+    console.warn('audio cache', e);
+  }
 }
 
 function whenReady(p: VideoPlayer, ms = 8000) {
@@ -84,6 +106,7 @@ export async function openMedia(f: DFile) {
     await player.replaceAsync(await sourceOf(f));
     player.playbackRate = 1;
     player.play();
+    void cacheAndSwap(f);
   } catch (e) {
     console.warn('media', e);
     toast('再生できませんでした');
@@ -159,8 +182,8 @@ export function exitAbEdit() {
 }
 
 let rebuilding = false;
-// 新しいトークンで再生元を作り直す。位置・速度・再生状態は引き継ぐ
-export async function rebuildSource() {
+// 再生元を作り直す（refresh=true なら新しいトークンで）。位置・速度・再生状態は引き継ぐ
+export async function rebuildSource(refresh = true) {
   const { player, file } = media.get();
   if (!player || !file || rebuilding) return;
   rebuilding = true;
@@ -168,7 +191,7 @@ export async function rebuildSource() {
     const t = player.currentTime;
     const rate = player.playbackRate;
     const was = player.playing;
-    await forceRefresh();
+    if (refresh) await forceRefresh();
     await player.replaceAsync(await sourceOf(file));
     await whenReady(player);
     player.currentTime = t;
@@ -217,7 +240,7 @@ export function MediaHost() {
       if (status === 'readyToPlay') media.set({ duration: player.duration });
     });
     const timer = setInterval(() => {
-      if (media.get().file && tokenLeftMs() < REBUILD_LEFT_MS) void rebuildSource();
+      if (media.get().file && !srcLocal && tokenLeftMs() < REBUILD_LEFT_MS) void rebuildSource();
     }, 20_000);
     return () => {
       a.remove();
