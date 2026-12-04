@@ -88,6 +88,13 @@ export function createStore<T extends object>(init: T) {
   const subs = new Set<() => void>();
   return {
     get: () => state,
+    // React の外から変化を受け取る（画面状態の保存など）。戻り値で解除
+    subscribe(f: () => void) {
+      subs.add(f);
+      return () => {
+        subs.delete(f);
+      };
+    },
     set(patch: Partial<T>) {
       state = { ...state, ...patch };
       subs.forEach((f) => f());

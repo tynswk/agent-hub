@@ -54,7 +54,8 @@ export default function DriveScreen() {
   const { place } = fileLocation.useStore();
 
   useEffect(() => {
-    void initDriveUi();
+    void initDriveUi({ keepPlace: !!(params.id || params.path || params.pcRoot) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -108,7 +109,8 @@ export default function DriveScreen() {
       }
       right={place === 'google' && auth.status === 'in' ? <DriveMenu mode={ui.mode} /> : undefined}
     >
-      {place === 'pc' ? <PcTreeList />
+      {!ui.ready ? null
+        : place === 'pc' ? <PcTreeList />
         : place === 'offline' ? <OfflineList />
         : auth.status === 'out' ? <LoginView />
         : auth.status === 'loading' ? <View style={styles.center}><Loader /></View>

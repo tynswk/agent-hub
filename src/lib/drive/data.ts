@@ -14,6 +14,8 @@ import { authStore, logout } from '@/lib/drive/auth';
 import { dk, jget, jset } from '@/lib/drive/cache';
 import { clearOffline } from '@/lib/drive/offline';
 import { createStore } from '@/lib/kakeibo';
+import { fileLocation, pcTree } from '@/lib/pcTree';
+import { Platform } from 'react-native';
 
 export const ALL = 'マイドライブ全体';
 export const ROOT = 'AI_Agents';
@@ -29,12 +31,58 @@ export const pinStore = createStore({ pins: [ROOT, ROOT + '/dev'] as string[] })
 // 共有フォルダの改名（Claude → AI_Agents、ADR-0022）より前に保存された範囲・ピンを新名へ
 const renamed = (p: string) => (p === 'Claude' ? ROOT : p.startsWith('Claude/') ? ROOT + p.slice('Claude'.length) : p);
 
-export async function initDriveUi() {
+// 前回開いていた画面（場所・最近/ツリー・開いていたフォルダ）を戻し、以後の変化を保存する
+type View = {
+  place?: 'google' | 'pc' | 'offline';
+  mode?: 'recent' | 'tree';
+  open?: string[];
+  pcOpen?: { root: string; path: string }[];
+};
+const VIEW_KEY = 'dv_view';
+const viewNow = (): View => ({
+  place: fileLocation.get().place,
+  mode: driveUi.get().mode,
+  open: treeStore.get().open,
+  pcOpen: pcTree.get().open,
+});
+let viewTimer: ReturnType<typeof setTimeout> | undefined;
+let viewLast = '';
+function saveView() {
+  clearTimeout(viewTimer);
+  viewTimer = setTimeout(() => {
+    const s = JSON.stringify(viewNow());
+    if (s === viewLast) return;
+    viewLast = s;
+    void jset(VIEW_KEY, JSON.parse(s));
+  }, 400);
+}
+
+// keepPlace：ディープリンクで場所が決まっているときは場所だけ戻さない
+export async function initDriveUi({ keepPlace = false } = {}) {
   if (driveUi.get().ready) return;
-  const sc = await AsyncStorage.getItem(dk('dv_scope'));
-  const pins = await jget<string[]>('dv_pins');
-  driveUi.set({ scope: sc ? renamed(sc) : ROOT, ready: true });
+  const [sc, pins, v] = await Promise.all([
+    AsyncStorage.getItem(dk('dv_scope')),
+    jget<string[]>('dv_pins'),
+    jget<View>(VIEW_KEY),
+  ]);
+  if (v) {
+    if (Array.isArray(v.open)) treeStore.set({ open: v.open.filter((k) => typeof k === 'string') });
+    if (Array.isArray(v.pcOpen))
+      pcTree.set({ open: v.pcOpen.filter((f) => f && typeof f.root === 'string' && typeof f.path === 'string') });
+    const placeOk = v.place === 'google' || v.place === 'pc' || (v.place === 'offline' && Platform.OS !== 'web');
+    if (!keepPlace && placeOk) fileLocation.set({ place: v.place! });
+  }
+  driveUi.set({
+    scope: sc ? renamed(sc) : ROOT,
+    ...(v?.mode === 'recent' || v?.mode === 'tree' ? { mode: v.mode } : {}),
+    ready: true,
+  });
   if (Array.isArray(pins)) pinStore.set({ pins: pins.map(renamed) });
+  viewLast = JSON.stringify(viewNow());
+  driveUi.subscribe(saveView);
+  treeStore.subscribe(saveView);
+  fileLocation.subscribe(saveView);
+  pcTree.subscribe(saveView);
 }
 
 export function setScope(scope: string) {
