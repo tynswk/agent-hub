@@ -12,6 +12,7 @@ import {
 } from '@/lib/drive/api';
 import { authStore, logout } from '@/lib/drive/auth';
 import { dk, jget, jset } from '@/lib/drive/cache';
+import { clearOffline } from '@/lib/drive/offline';
 import { createStore } from '@/lib/kakeibo';
 
 export const ALL = 'マイドライブ全体';
@@ -168,6 +169,7 @@ export async function resolvePins(paths: string[]) {
 
 export async function driveLogout() {
   await logout();
+  await clearOffline();
   resetCaches();
   recentMem.clear();
   recentStore.set({ items: null, pending: 0 });

@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { toast } from '@/components/Toast';
 import { type DFile, authHeaders, contentUrl } from '@/lib/drive/api';
 import { forceRefresh, tokenLeftMs } from '@/lib/drive/auth';
+import { localBody } from '@/lib/drive/offline';
 import { createStore } from '@/lib/kakeibo';
 
 // 再生中のファイルIDだけ（一覧の行が毎回再描画されないよう、時刻の更新とは分ける）
@@ -30,6 +31,8 @@ async function sourceOf(f: DFile): Promise<VideoSource> {
     const assetId = require('../../../assets/mock/sample.mp4') as number;
     return { assetId, metadata };
   }
+  const local = await localBody(f.id);
+  if (local?.offline) return { uri: local.path, metadata };
   return { uri: contentUrl(f.id), headers: await authHeaders(REBUILD_LEFT_MS), metadata };
 }
 

@@ -68,6 +68,10 @@
 - ディープリンク：`agenthub://drive?path=…` / `?id=…`（id 優先）。未ログインなら params を保持し、ログイン後に開く。
 - 確認用モック：`EXPO_PUBLIC_DRIVE_MOCK=1`。
 - 更新の追従：ビューアを開いている間15秒ごとに版を確認し、変わっていれば自動で再読込（編集中はトーストだけ）。Toast に操作ボタンが無いため PWA の「再読込」ボタンは置いていない。
+- **オフライン保存**（ADR-0029、ネイティブのみ・Web は出さない）：`src/lib/drive/offline.ts`。保存庫は `documentDirectory/drive/offline/<id>.<ext>`（自動削除なし）、索引は `dv_offline`、順番待ちは `dv_offline_q`（再起動後も続ける）。Google ドキュメント形式は対象外。テキスト類は本文をそのまま `.txt` で置く。
+- 読み込み口は `localBody(id)`（保存庫→本文キャッシュ）。DocViewer・PdfBody・ImageBody・`media.tsx` の `sourceOf` が通り、手元から読むときは認証を呼ばない。手元を出してから版を裏で確認し、通信不通で失敗しても手元を出せていればトーストを出さない。
+- 追従：起動時・前面復帰・オフライン→オンラインで `refreshAll({ wifiOnly: true })`（Wi-Fi のときだけ自動で取り直す）。モバイル回線ではファイルを開いたとき版が違えば取り直す（DocViewer・PdfBody）。ダウンロードは `createDownloadResumable` で1本ずつ、401 は forceRefresh で1回だけ再試行。
+- UI：行の長押しとビューアのメニューで「オフライン保存／保存を解除」、保存済みの行に `ArrowDownToLine`、取得中は行の下端に `t.fresh` の細い線。場所メニューの「オフライン」で一覧（左スワイプで解除・すべて解除）。オフライン中は未保存の行を不透明度0.4にする。ログアウトで保存庫も消す。
 
 ## 仕上げ（段5・v1.0.0）
 

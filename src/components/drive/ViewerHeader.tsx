@@ -3,12 +3,14 @@ import * as Clipboard from 'expo-clipboard';
 import { Check, Ellipsis, Maximize2, Minimize2, Pencil, X } from 'lucide-react-native';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { offlineItem, useOfflineOn } from '@/components/drive/FileMenu';
 import { FileName } from '@/components/drive/parts';
 import { GlassMenu } from '@/components/GlassMenu';
 import { Loader } from '@/components/Loader';
 import { Press } from '@/components/Press';
 import { toast } from '@/components/Toast';
 import { type DFile, fullPath } from '@/lib/drive/api';
+import { canSave } from '@/lib/drive/offline';
 import { useTheme } from '@/theme';
 
 export type EditCtl = {
@@ -34,6 +36,7 @@ export function ViewerHeader({
   const insets = useSafeAreaInsets();
   // iPadのウインドウ操作ボタンが降りてくる領域を、ヘッダの上に確保する。
   const top = insets.top + (Platform.OS === 'ios' && Platform.isPad ? 48 : 0);
+  const offOn = useOfflineOn(file.id);
 
   const copyPath = async () => {
     try {
@@ -85,6 +88,7 @@ export function ViewerHeader({
       <GlassMenu
         width={230}
         items={[
+          ...(canSave(file) ? [offlineItem(file, offOn)] : []),
           { key: 'path', label: 'フルパスをコピー', onSelect: () => void copyPath() },
           { key: 'link', label: 'リンクをコピー', onSelect: () => void copyLink() },
           {

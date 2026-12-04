@@ -7,7 +7,7 @@ export type PcFolder = { root: string; path: string };
 export type PcPin = PcFolder & { name: string };
 export type PcEntry = { name: string; path: string; dir: boolean; size: number; t: number };
 export const pcKey = ({ root, path }: PcFolder) => JSON.stringify([root, path]);
-export const fileLocation = createStore({ place: 'google' as 'google' | 'pc' });
+export const fileLocation = createStore({ place: 'google' as 'google' | 'pc' | 'offline' });
 export const pcTree = createStore({ open: [] as PcFolder[], pins: [] as PcPin[], target: null as PcFolder | null });
 
 export const rootsQuery = {
