@@ -6,6 +6,7 @@ import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFileMenu } from '@/components/drive/FileMenu';
 import { FileRow, useTick } from '@/components/drive/RecentList';
 import { FileName } from '@/components/drive/parts';
 import { GlassMenu, type GlassMenuHandle } from '@/components/GlassMenu';
@@ -111,6 +112,7 @@ export function TreeList({ onOpen }: { onOpen: (f: DFile) => void }) {
   const tick = useTick(30_000);
   const menuRef = useRef<GlassMenuHandle>(null);
   const [menuFor, setMenuFor] = useState<{ path: string } | null>(null);
+  const { onMenu: onFileMenu, menu: fileMenu } = useFileMenu();
   const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
@@ -200,7 +202,7 @@ export function TreeList({ onOpen }: { onOpen: (f: DFile) => void }) {
             );
           if (n.t === 'file')
             return (
-              <FileRow f={n.f} tree indent={14 + n.depth * INDENT} onOpen={onOpen} />
+              <FileRow f={n.f} tree indent={14 + n.depth * INDENT} onOpen={onOpen} onMenu={onFileMenu} />
             );
           if (n.t === 'load')
             return (
@@ -243,6 +245,7 @@ export function TreeList({ onOpen }: { onOpen: (f: DFile) => void }) {
           },
         ]}
       />
+      {fileMenu}
     </View>
   );
 }

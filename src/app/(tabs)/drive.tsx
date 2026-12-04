@@ -2,7 +2,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronDown } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
+import { OfflineList } from '@/components/drive/OfflineList';
 import { RecentList } from '@/components/drive/RecentList';
 import { PcTreeList } from '@/components/drive/PcTreeList';
 import { TreeList } from '@/components/drive/TreeList';
@@ -85,8 +86,12 @@ export default function DriveScreen() {
     })();
   }, [auth.status, params.id, params.path]);
 
-  const places = [{ key: 'google', label: 'Google Drive' }, { key: 'pc', label: '自宅PC' }] as const;
-  const locationName = place === 'google' ? 'Google Drive' : '自宅PC';
+  const places: { key: 'google' | 'pc' | 'offline'; label: string }[] = [
+    { key: 'google', label: 'Google Drive' },
+    { key: 'pc', label: '自宅PC' },
+    ...(Platform.OS === 'web' ? [] : [{ key: 'offline' as const, label: 'オフライン' }]),
+  ];
+  const locationName = places.find((p) => p.key === place)?.label ?? 'Google Drive';
   return (
     <ScreenShell
       title={
@@ -104,6 +109,7 @@ export default function DriveScreen() {
       right={place === 'google' && auth.status === 'in' ? <DriveMenu mode={ui.mode} /> : undefined}
     >
       {place === 'pc' ? <PcTreeList />
+        : place === 'offline' ? <OfflineList />
         : auth.status === 'out' ? <LoginView />
         : auth.status === 'loading' ? <View style={styles.center}><Loader /></View>
         : ui.mode === 'recent' ? <RecentList onOpen={openFile} /> : <TreeList onOpen={openFile} />}

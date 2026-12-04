@@ -2,11 +2,12 @@
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect } from 'expo-router';
-import { ArrowUp, ChevronDown, Search, X } from 'lucide-react-native';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowDownToLine, ArrowUp, ChevronDown, Search, X } from 'lucide-react-native';
+import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { type OpenMenu, useFileMenu } from '@/components/drive/FileMenu';
 import { FileName, KindIcon } from '@/components/drive/parts';
 import { GlassMenu } from '@/components/GlassMenu';
 import { Loader } from '@/components/Loader';
@@ -14,6 +15,7 @@ import { Press } from '@/components/Press';
 import { type DFile, reg } from '@/lib/drive/api';
 import { ALL, checkRecent, driveUi, loadRecent, pinStore, recentStore, setScope } from '@/lib/drive/data';
 import { nowPlaying } from '@/lib/drive/media';
+import { canSave, useOfflineRow } from '@/lib/drive/offline';
 import { ago, freshness, groupOf } from '@/lib/drive/util';
 import { BAR_H, HEADER_H, useTheme } from '@/theme';
 
@@ -33,27 +35,45 @@ export function FileRow({
   tree,
   indent = 0,
   onOpen,
+  onMenu,
 }: {
   f: DFile;
   tree?: boolean;
   indent?: number;
   onOpen: (f: DFile) => void;
+  onMenu?: OpenMenu;
 }) {
   const t = useTheme();
+  const off = useOfflineRow(f.id);
+  const box = useRef<ComponentRef<typeof View>>(null);
   const playId = nowPlaying.useStore().id;
   const fr = freshness(f.t);
   const playing = playId === f.id;
   const accent = playing || fr === 'fresh';
+  const menu = onMenu && canSave(f);
   return (
-    <Press onPress={() => onOpen(f)} style={[styles.row, { paddingLeft: 18 + indent }]}>
+    <View ref={box} collapsable={false} style={off.dim ? styles.dim : undefined}>
+    <Press
+      onPress={() => onOpen(f)}
+      onLongPress={
+        menu
+          ? () => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              box.current?.measureInWindow((x, y, w, h) => onMenu(f, { x, y, w, h }));
+            }
+          : undefined
+      }
+      delayLongPress={380}
+      style={[styles.row, { paddingLeft: 18 + indent }]}
+    >
       <View style={styles.ico}>
         <KindIcon file={f} color={playing ? t.fresh : fr === 'fresh' ? t.fresh : t.ink2} />
       </View>
       <View style={styles.label}>
-        <FileName
-          name={f.name}
-          style={[styles.name, { color: playing ? t.fresh : t.ink }]}
-        />
+        <View style={styles.nameRow}>
+          <FileName name={f.name} style={[styles.name, { color: playing ? t.fresh : t.ink }]} />
+          {off.saved ? <ArrowDownToLine size={13} color={t.ink2} strokeWidth={2.2} /> : null}
+        </View>
         {tree || !f.path ? null : (
           <Text style={[styles.path, { color: t.ink2 }]} numberOfLines={1}>
             {f.path}
@@ -62,6 +82,12 @@ export function FileRow({
       </View>
       <Text style={[styles.time, { color: accent ? t.fresh : fr === 'warm' ? t.ink : t.ink2 }]}>{ago(f.t)}</Text>
     </Press>
+    {off.progress != null ? (
+      <View
+        style={[styles.prog, { left: 18 + indent, width: `${Math.max(2, off.progress * 100)}%`, backgroundColor: t.fresh }]}
+      />
+    ) : null}
+    </View>
   );
 }
 
@@ -74,6 +100,7 @@ export function RecentList({ onOpen }: { onOpen: (f: DFile) => void }) {
   const tick = useTick(30_000);
   const [refreshing, setRefreshing] = useState(false);
   const listRef = useRef<FlashListRef<Item>>(null);
+  const { onMenu, menu: fileMenu } = useFileMenu();
 
   useEffect(() => {
     void loadRecent();
@@ -183,7 +210,7 @@ export function RecentList({ onOpen }: { onOpen: (f: DFile) => void }) {
           item.t === 'h' ? (
             <Text style={[styles.group, { color: t.ink2 }]}>{item.label}</Text>
           ) : (
-            <FileRow f={item.f} onOpen={onOpen} />
+            <FileRow f={item.f} onOpen={onOpen} onMenu={onMenu} />
           )
         }
         keyboardShouldPersistTaps="handled"
@@ -204,6 +231,7 @@ export function RecentList({ onOpen }: { onOpen: (f: DFile) => void }) {
           />
         }
       />
+      {fileMenu}
       {rs.pending > 0 ? (
         <Animated.View
           entering={FadeIn.duration(140)}
@@ -250,6 +278,9 @@ const styles = StyleSheet.create({
   },
   scopeText: { fontSize: 14, fontWeight: '600', flexShrink: 1 },
   group: { fontSize: 12.5, fontWeight: '700', paddingHorizontal: 18, paddingTop: 14, paddingBottom: 4 },
+  dim: { opacity: 0.4 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  prog: { position: 'absolute', bottom: 0, height: 2, borderRadius: 1 },
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 9, gap: 12 },
   ico: { width: 24, alignItems: 'center' },
   label: { flex: 1, minWidth: 0 },

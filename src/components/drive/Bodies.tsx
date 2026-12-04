@@ -14,8 +14,8 @@ import { WebView } from 'react-native-webview';
 import { Loader } from '@/components/Loader';
 import { Press } from '@/components/Press';
 import { toast } from '@/components/Toast';
-import { type DFile, authHeaders, contentUrl, downloadToCache, getVersion } from '@/lib/drive/api';
-import { getBody } from '@/lib/drive/cache';
+import { type DFile, DriveError, authHeaders, contentUrl, downloadToCache, getVersion } from '@/lib/drive/api';
+import { localBody, refreshSavedNow } from '@/lib/drive/offline';
 import { exitAbEdit, media, openMedia, togglePlay } from '@/lib/drive/media';
 import { useTheme } from '@/theme';
 
@@ -41,10 +41,21 @@ export function ImageBody({ file }: { file: DFile }) {
   const win = useWindowDimensions();
   const [box, setBox] = useState({ w: win.width, h: win.height });
   const [headers, setHeaders] = useState<Record<string, string> | null>(null);
+  const [localUri, setLocalUri] = useState<string | null>(null);
   useEffect(() => {
-    authHeaders().then(setHeaders).catch(() => toast('読み込めませんでした'));
+    let live = true;
+    (async () => {
+      // 手元（オフライン保存）があれば認証を呼ばずにそれを出す
+      const local = process.env.EXPO_PUBLIC_DRIVE_MOCK === '1' ? undefined : await localBody(file.id);
+      if (!live) return;
+      if (local?.offline) return setLocalUri(local.path);
+      setHeaders(await authHeaders());
+    })().catch(() => toast('読み込めませんでした'));
+    return () => {
+      live = false;
+    };
   }, [file.id]);
-  if (!headers) {
+  if (!headers && !localUri) {
     return (
       <View style={{ padding: 26, alignItems: 'flex-start' }}>
         <Loader />
@@ -54,7 +65,9 @@ export function ImageBody({ file }: { file: DFile }) {
   const source =
     process.env.EXPO_PUBLIC_DRIVE_MOCK === '1'
       ? (require('../../../assets/bg.jpg') as number)
-      : { uri: contentUrl(file.id), headers };
+      : localUri
+        ? { uri: localUri }
+        : { uri: contentUrl(file.id), headers: headers ?? undefined };
   return (
     <ScrollView
       maximumZoomScale={6}
@@ -82,19 +95,23 @@ export function ImageBody({ file }: { file: DFile }) {
 
 export function PdfBody({ file }: { file: DFile }) {
   const t = useTheme();
-  const [uri, setUri] = useState<string | null>(null);
+  const [shown, setShown] = useState<{ uri: string; v: string } | null>(null);
+  const uri = shown?.uri ?? null;
   useEffect(() => {
     if (Platform.OS === 'android') return; // Android の WebView は PDF を描けない
     let live = true;
     (async () => {
+      // 手元があれば先に出し、版の確認は裏で。違えば取り直して差し替える
+      const local = await localBody(file.id);
+      if (local && live) setShown({ uri: local.path, v: local.version });
       try {
-        const [cached, m] = await Promise.all([getBody(file.id), getVersion(file.id)]);
-        const path =
-          cached && cached.version === m.version ? cached.path : await downloadToCache(file, 'pdf', m.version);
-        if (live) setUri(path);
+        const m = await getVersion(file.id);
+        if (local && local.version === m.version) return;
+        const path = local?.offline ? await refreshSavedNow(file) : await downloadToCache(file, 'pdf', m.version);
+        if (path && live) setShown({ uri: path, v: m.version });
       } catch (e) {
         console.warn('pdf', e);
-        toast('読み込めませんでした');
+        if (!local || e instanceof DriveError) toast('読み込めませんでした');
       }
     })();
     return () => {
@@ -111,6 +128,7 @@ export function PdfBody({ file }: { file: DFile }) {
   }
   return (
     <WebView
+      key={shown?.v}
       source={{ uri }}
       originWhitelist={['file://*']}
       allowFileAccess

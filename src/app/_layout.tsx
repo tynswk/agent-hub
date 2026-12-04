@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ErrorScreen } from '@/components/ErrorScreen';
 import { ToastHost } from '@/components/Toast';
 import { initAuth } from '@/lib/drive/auth';
+import { initOffline } from '@/lib/drive/offline';
 import { MediaHost } from '@/lib/drive/media';
 import { initLocal } from '@/lib/local';
 import { startOtaWatcher } from '@/lib/ota';
@@ -46,6 +47,7 @@ export default function RootLayout() {
   useEffect(() => {
     void initLocal();
     void initAuth();
+    initOffline();
     return startOtaWatcher();
   }, []);
 

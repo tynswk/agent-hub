@@ -22,9 +22,10 @@ import { FullscreenExitButton, ViewerHeader } from '@/components/drive/ViewerHea
 import { Loader } from '@/components/Loader';
 import { PillSegment } from '@/components/PillSegment';
 import { toast } from '@/components/Toast';
-import { type DFile, fetchText, findByPath, getVersion, parentDirs, saveText } from '@/lib/drive/api';
-import { getBody, putBodyText, readBodyText } from '@/lib/drive/cache';
+import { type DFile, DriveError, fetchText, findByPath, getVersion, parentDirs, saveText } from '@/lib/drive/api';
+import { putBodyText, readBodyText } from '@/lib/drive/cache';
 import { diff3, mergedText } from '@/lib/drive/diff';
+import { localBody, putOfflineText } from '@/lib/drive/offline';
 import { openFile } from '@/lib/drive/open';
 import { ago, fmtSize, freshness } from '@/lib/drive/util';
 import { useDiscardGuard } from '@/lib/discard';
@@ -75,7 +76,7 @@ export function DocViewer({ file, kind }: { file: DFile; kind: K }) {
     loadingRef.current = true;
     notified.current = null;
     try {
-      const cached = await getBody(file.id);
+      const cached = await localBody(file.id);
       let shown = false;
       if (cached) {
         const s = await readBodyText(cached.path);
@@ -85,11 +86,19 @@ export function DocViewer({ file, kind }: { file: DFile; kind: K }) {
           shown = true;
         }
       }
-      const m = await getVersion(file.id);
+      let m: Meta;
+      try {
+        m = await getVersion(file.id);
+      } catch (e) {
+        // 手元を出せていれば、通信できないことは知らせない
+        if (shown && !(e instanceof DriveError)) return;
+        throw e;
+      }
       applyMeta(m);
       if (shown && cached && cached.version === m.version) return;
       const body = await fetchText(file.id);
       void putBodyText(file.id, m.version, body);
+      void putOfflineText(file.id, m.version, body);
       if (editingRef.current) {
         notified.current = m.version;
         toast(`${file.name} が別の場所で更新されました`);
@@ -160,6 +169,7 @@ export function DocViewer({ file, kind }: { file: DFile; kind: K }) {
     setText(body);
     ver.current = r.version;
     void putBodyText(file.id, r.version, body);
+    void putOfflineText(file.id, r.version, body);
   };
   const openMerge = (theirs: string, theirsV: string) => {
     const chunks = diff3(editBase.current.split('\n'), draft.split('\n'), theirs.split('\n'));
