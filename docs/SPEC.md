@@ -62,7 +62,7 @@
 
 - ログイン方式は drive-viewer の ADR-0027 を参照。redirect_uri は `https://tynswk.github.io/drive-viewer/` 固定、state は `n1.<戻り先URLのbase64url>.<乱数>`（戻り先は `Linking.createURL('drive-auth')`）。ASWebAuthenticationSession（ephemeral）で開き、Worker `/exchange`・`/refresh` へは `X-Client: agenthub` を付け Origin は付けない。トークンは expo-secure-store。
 - 状態は `src/lib/drive/`：`auth.ts`（ログイン・更新・ログアウト）、`api.ts`（drive.js の移植）、`data.ts`（範囲・ピン留め・最近・ツリー）、`cache.ts`（本文は cacheDirectory に合計150MB・1件30MB）、`media.tsx`（アプリに1つのプレーヤー）、`diff.ts`（3方向マージ）。
-- 最近：範囲は祖先からクライアント側で判定。前面の間だけ15秒ごとに先頭ページを見て「新着 N 件」。ツリー：開いたフォルダの中身を平らにした FlashList。フォルダ長押しで GlassMenu（ピン留め）。ピンは AsyncStorage `dv_pins`（ログアウトでも残す）。
+- 最近：範囲は祖先からクライアント側で判定。画面が見えている間だけ（Wi-Fi 15秒・モバイル60秒、`lib/drive/poll.ts`）先頭ページを見て「新着 N 件」。ツリー：開いたフォルダの中身を平らにした FlashList。フォルダ長押しで GlassMenu（ピン留め）。ピンは AsyncStorage `dv_pins`（ログアウトでも残す）。
 - ビューアは `/viewer?id=`（全プラットフォームで `fullScreenModal`、iPad でも小窓にならず全面表示。PDF・画像・md・コード・HTML はヘッダの最大化ボタンでヘッダ・更新日時・ステータスバーも隠す没入フルスクリーンに切替可能）。md は react-native-marked（相対リンクは baseUrl `dvrel:` を付けて判別し、findByPath で開く）。保存は PATCH、版が変わっていれば MergeModal。HTML は WebView（`originWhitelist=['*']` ＋ onShouldStartLoadWithRequest で about:/data: 以外を止める。許可リストを about:blank だけにすると RN が外部ブラウザへ渡してしまうため）。PDF は iOS のみ WebView（file://）、Android は「Driveで開く」。
 - 動画・音声：expo-video。ヘッダ付き VideoSource。残り5分を切ったら新しいトークンで再生元を作り直し、位置・速度を引き継ぐ。ミニプレーヤーは (tabs)/_layout に置きタブをまたいで残る。
 - 音声（ADR-0028）：一覧・md内リンクのタップは `openFile` が全画面を開かず `openMedia` だけ行い、ミニバーで再生する（動画は従来どおり全画面）。展開はミニバーのタップ／上スワイプ（`openViewer`）。ジャケットを下へ引くと全画面が閉じる。ミニバーは左右80px超のスワイプで停止。
@@ -73,7 +73,7 @@
 - ミニバーの質感：`getGlass()`（`src/lib/glass.ts`）が `ExpoGlassEffect` モジュールの有無と Liquid Glass 可否を確かめ、使えれば GlassView、なければ BlurView＋`glassThin`＋上縁ハイライト。
 - ディープリンク：`agenthub://drive?path=…` / `?id=…`（id 優先）。未ログインなら params を保持し、ログイン後に開く。
 - 確認用モック：`EXPO_PUBLIC_DRIVE_MOCK=1`。
-- 更新の追従：ビューアを開いている間15秒ごとに版を確認し、変わっていれば自動で再読込（編集中はトーストだけ）。Toast に操作ボタンが無いため PWA の「再読込」ボタンは置いていない。
+- 更新の追従：ビューアが見えている間（Wi-Fi 15秒・モバイル60秒）版を確認し、変わっていれば自動で再読込（編集中はトーストだけ）。Toast に操作ボタンが無いため PWA の「再読込」ボタンは置いていない。
 - **オフライン保存**（ADR-0029、ネイティブのみ・Web は出さない）：`src/lib/drive/offline.ts`。保存庫は `documentDirectory/drive/offline/<id>.<ext>`（自動削除なし）、索引は `dv_offline`、順番待ちは `dv_offline_q`（再起動後も続ける）。Google ドキュメント形式は対象外。テキスト類は本文をそのまま `.txt` で置く。
 - 読み込み口は `localBody(id)`（保存庫→本文キャッシュ）。DocViewer・PdfBody・ImageBody・`media.tsx` の `sourceOf` が通り、手元から読むときは認証を呼ばない。手元を出してから版を裏で確認し、通信不通で失敗しても手元を出せていればトーストを出さない。
 - 追従：起動時・前面復帰・オフライン→オンラインで `refreshAll({ wifiOnly: true })`（Wi-Fi のときだけ自動で取り直す）。モバイル回線ではファイルを開いたとき版が違えば取り直す（DocViewer・PdfBody）。ダウンロードは `createDownloadResumable` で1本ずつ、401 は forceRefresh で1回だけ再試行。

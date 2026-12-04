@@ -13,6 +13,7 @@ import { GlassMenu } from '@/components/GlassMenu';
 import { Loader } from '@/components/Loader';
 import { Press } from '@/components/Press';
 import { type DFile, reg } from '@/lib/drive/api';
+import { startPoll } from '@/lib/drive/poll';
 import { ALL, checkRecent, driveUi, loadRecent, pinStore, recentStore, setScope } from '@/lib/drive/data';
 import { nowPlaying } from '@/lib/drive/media';
 import { canSave, useOfflineRow } from '@/lib/drive/offline';
@@ -105,17 +106,15 @@ export function RecentList({ onOpen }: { onOpen: (f: DFile) => void }) {
   useEffect(() => {
     void loadRecent();
   }, []);
-  // 前面にいる間だけ15秒ごとに新着を見る
+  // 見えている間だけ新着を見る（Wi-Fi 15秒・モバイル60秒）
   useFocusEffect(
     useCallback(() => {
-      const id = setInterval(() => {
-        if (AppState.currentState === 'active') void checkRecent();
-      }, 15_000);
+      const stop = startPoll(checkRecent);
       const s = AppState.addEventListener('change', (st) => {
         if (st === 'active') void checkRecent();
       });
       return () => {
-        clearInterval(id);
+        stop();
         s.remove();
       };
     }, []),

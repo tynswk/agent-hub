@@ -27,6 +27,7 @@ import { putBodyText, readBodyText } from '@/lib/drive/cache';
 import { diff3, mergedText } from '@/lib/drive/diff';
 import { localBody, putOfflineText } from '@/lib/drive/offline';
 import { openFile } from '@/lib/drive/open';
+import { startPoll } from '@/lib/drive/poll';
 import { ago, fmtSize, freshness } from '@/lib/drive/util';
 import { useDiscardGuard } from '@/lib/discard';
 import { MONO, useTheme } from '@/theme';
@@ -119,7 +120,7 @@ export function DocViewer({ file, kind }: { file: DFile; kind: K }) {
     void load();
   }, [load]);
 
-  // 画面が見えている間だけ15秒ごとに更新を見る
+  // 画面が見えている間だけ更新を見る（Wi-Fi 15秒・モバイル60秒）
   useFocusEffect(
     useCallback(() => {
       const tick = async () => {
@@ -140,8 +141,7 @@ export function DocViewer({ file, kind }: { file: DFile; kind: K }) {
           console.warn('更新の確認に失敗', e);
         }
       };
-      const id = setInterval(tick, 15_000);
-      return () => clearInterval(id);
+      return startPoll(tick);
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [file.id, load]),
   );
