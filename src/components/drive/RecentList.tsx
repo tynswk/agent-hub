@@ -4,10 +4,10 @@ import * as Haptics from 'expo-haptics';
 import { useFocusEffect } from 'expo-router';
 import { ArrowDownToLine, ArrowUp, ChevronDown, Search, X } from 'lucide-react-native';
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppState, Platform, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { type OpenMenu, useFileMenu } from '@/components/drive/FileMenu';
+import { type OpenMenu, offlineItem, useFileMenu } from '@/components/drive/FileMenu';
 import { FileName, KindIcon } from '@/components/drive/parts';
 import { GlassMenu } from '@/components/GlassMenu';
 import { Loader } from '@/components/Loader';
@@ -52,7 +52,7 @@ export function FileRow({
   const playing = playId === f.id;
   const accent = playing || fr === 'fresh';
   const menu = onMenu && canSave(f);
-  return (
+  const body = (
     <View ref={box} collapsable={false} style={off.dim ? styles.dim : undefined}>
     <Press
       onPress={() => onOpen(f)}
@@ -90,6 +90,15 @@ export function FileRow({
     ) : null}
     </View>
   );
+  // iOS はフォルダ行と同じネイティブ UIMenu（画面をふさがない）。タップは onPrimaryAction で開く
+  if (menu && Platform.OS === 'ios') {
+    return (
+      <GlassMenu onPrimaryAction={() => onOpen(f)} items={[offlineItem(f, off.saved || off.progress != null)]}>
+        {() => body}
+      </GlassMenu>
+    );
+  }
+  return body;
 }
 
 export function RecentList({ onOpen }: { onOpen: (f: DFile) => void }) {

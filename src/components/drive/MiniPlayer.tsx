@@ -10,7 +10,6 @@ import { SkipButton } from '@/components/drive/SkipButton';
 import { Press } from '@/components/Press';
 import { media, stopMedia, togglePlay } from '@/lib/drive/media';
 import { openViewer } from '@/lib/drive/open';
-import { getGlass } from '@/lib/glass';
 import { BAR_H, useTheme } from '@/theme';
 
 const SWIPE_CLOSE = 80;
@@ -59,13 +58,11 @@ export function MiniPlayer() {
   }));
 
   if (!f || m.viewerOpen) return null;
-  const glass = getGlass();
   const isVideo = f.mimeType.startsWith('video/');
   const Icon = isVideo ? Film : Music;
   const frac = m.duration > 0 ? Math.min(1, m.time / m.duration) : 0;
   const bottom = Math.max(insets.bottom - 6, 12) + BAR_H + 10;
   const w = Math.min(width - 24, 420);
-  const GV = glass?.View;
 
   return (
     <Animated.View
@@ -75,16 +72,10 @@ export function MiniPlayer() {
       pointerEvents="box-none"
     >
       <GestureDetector gesture={pan}>
-        <Animated.View style={[styles.bar, { width: w, borderColor: GV ? 'transparent' : t.glassBrd }, slide]}>
-          {GV ? (
-            <GV glassEffectStyle="regular" style={StyleSheet.absoluteFill} />
-          ) : (
-            <>
-              <BlurView intensity={50} tint={t.blurTint} style={StyleSheet.absoluteFill} />
-              <View style={[StyleSheet.absoluteFill, { backgroundColor: t.glassThin }]} />
-              <View style={[styles.edge, { backgroundColor: t.glassEdge }]} />
-            </>
-          )}
+        {/* 下のタブバー（PillTabBar）と同じ高さ・曲率・ブラー */}
+        <Animated.View style={[styles.bar, { width: w, height: BAR_H, borderColor: t.glassBrd }, slide]}>
+          <BlurView intensity={40} tint={t.blurTint} style={StyleSheet.absoluteFill} />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: t.field }]} />
           <Press
             onPress={() => {
               Haptics.selectionAsync();
@@ -133,18 +124,16 @@ export function MiniPlayer() {
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center', zIndex: 20 },
   bar: {
-    height: 58,
-    borderRadius: 16,
-    borderCurve: 'continuous',
+    borderRadius: BAR_H / 2,
+    borderCurve: 'circular',
     borderWidth: 1,
     overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
     paddingRight: 6,
   },
-  edge: { position: 'absolute', top: 0, left: 0, right: 0, height: 1 },
-  main: { flex: 1, height: 58, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 10 },
-  thumb: { width: 38, height: 38, borderRadius: 10, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
+  main: { flex: 1, height: BAR_H, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 10 },
+  thumb: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   name: { flex: 1, fontSize: 14.5, fontWeight: '600' },
   btn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   prog: { position: 'absolute', left: 0, bottom: 0, height: 2 },
