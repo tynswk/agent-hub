@@ -12,7 +12,8 @@ import { ScreenShell } from '@/components/ScreenShell';
 import { toast } from '@/components/Toast';
 import { ApiError, apiGet } from '@/lib/api';
 import {
-  GEMINI_SHEET,
+  CREDITS_META,
+  CREDIT_SHEET,
   creditUi,
   LIMITS_META,
   type Session,
@@ -20,13 +21,13 @@ import {
   isFresh,
   keyOf,
   limSheet,
-  refreshGeminiCredit,
+  refreshCredits,
   reloadLimits,
   reloadSessions,
   sessUi,
   toggleSession,
   fmtCredit,
-  useGeminiCredit,
+  useCredits,
   useLimits,
   useSessions,
 } from '@/lib/sessions';
@@ -88,7 +89,7 @@ export default function SessionsScreen() {
   const insets = useSafeAreaInsets();
   const q = useSessions();
   const lq = useLimits();
-  const gq = useGeminiCredit();
+  const cq = useCredits();
   const { loading: creditLoading } = creditUi.useStore();
   const { pending, starting } = sessUi.useStore();
   const [refreshing, setRefreshing] = useState(false);
@@ -149,7 +150,7 @@ export default function SessionsScreen() {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    void refreshGeminiCredit();
+    void refreshCredits();
     await Promise.allSettled([q.refetch(), lq.refetch()]);
     setRefreshing(false);
   };
@@ -188,24 +189,30 @@ export default function SessionsScreen() {
           </Text>
         </Press>
       ))}
-      <Press
-        mode="dim"
-        style={styles.lim}
-        onPress={() => {
-          limSheet.set({ id: GEMINI_SHEET });
-          router.push('/limit');
-        }}
-      >
-        <Text style={[styles.limNm, { color: t.ink }]} numberOfLines={1}>
-          Gemini API
-        </Text>
-        <Text style={[styles.credit, { color: gq.data && !creditLoading ? t.ink : t.ink2 }]} numberOfLines={1}>
-          {fmtCredit(gq.data)}
-        </Text>
-        <Text style={[styles.limSub, { color: t.ink2 }]} numberOfLines={1}>
-          {' '}
-        </Text>
-      </Press>
+      {CREDITS_META.map((m) => {
+        const c = cq.data?.[m.id];
+        return (
+          <Press
+            key={m.id}
+            mode="dim"
+            style={styles.lim}
+            onPress={() => {
+              limSheet.set({ id: CREDIT_SHEET + m.id });
+              router.push('/limit');
+            }}
+          >
+            <Text style={[styles.limNm, { color: t.ink }]} numberOfLines={1}>
+              {m.name}
+            </Text>
+            <Text style={[styles.credit, { color: c && !creditLoading ? t.ink : t.ink2 }]} numberOfLines={1}>
+              {fmtCredit(c)}
+            </Text>
+            <Text style={[styles.limSub, { color: t.ink2 }]} numberOfLines={1}>
+              {' '}
+            </Text>
+          </Press>
+        );
+      })}
     </View>
   );
 

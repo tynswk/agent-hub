@@ -2,28 +2,43 @@ import { StyleSheet, Text, View } from 'react-native';
 import { LimitRing } from '@/components/LimitRing';
 import { SheetHeader, SheetSurface, useSheetHeaderHeight } from '@/components/SheetHeader';
 import { useDiscardGuard } from '@/lib/discard';
-import { GEMINI_SHEET, LIMITS_META, fmtCredit, fmtReset, limSheet, useGeminiCredit, useLimits } from '@/lib/sessions';
+import {
+  CREDITS_META,
+  CREDIT_SHEET,
+  LIMITS_META,
+  fmtCredit,
+  fmtReset,
+  limSheet,
+  useCredits,
+  useLimits,
+} from '@/lib/sessions';
 import { useTheme } from '@/theme';
 
 // AI 上限の詳細：大きな円・残り %・リセット日時（Gemini API はクレジット残高と取得日時）
 export default function LimitSheet() {
   const { id } = limSheet.useStore();
-  return id === GEMINI_SHEET ? <CreditSheet /> : <QuotaSheet />;
+  return id.startsWith(CREDIT_SHEET) ? <CreditSheet id={id.slice(CREDIT_SHEET.length)} /> : <QuotaSheet />;
 }
 
-function CreditSheet() {
+function CreditSheet({ id }: { id: string }) {
   const t = useTheme();
   const headerH = useSheetHeaderHeight();
-  const g = useGeminiCredit();
+  const g = useCredits();
+  const m = CREDITS_META.find((x) => x.id === id) ?? CREDITS_META[0];
+  const c = g.data?.[m.id];
   const { close } = useDiscardGuard(false);
   return (
     <SheetSurface>
-      <SheetHeader title="Gemini API" onClose={close} />
+      <SheetHeader title={m.name} onClose={close} />
       <View style={[styles.body, { paddingTop: headerH + 20 }]}>
-        <Text style={{ color: g.data ? t.ink : t.ink2, fontSize: 30, fontWeight: '700', fontVariant: ['tabular-nums'] }}>
-          {fmtCredit(g.data)}
+        <Text style={{ color: c ? t.ink : t.ink2, fontSize: 30, fontWeight: '700', fontVariant: ['tabular-nums'] }}>
+          {fmtCredit(c)}
         </Text>
         <View style={{ gap: 8 }}>
+          <Text style={{ color: t.ink, fontSize: 14 }}>
+            <Text style={{ color: t.ink2 }}>期限　</Text>
+            {c?.expires ? c.expires.replace(/^(\d+)-0?(\d+)-0?(\d+)$/, '$1/$2/$3') : '—'}
+          </Text>
           <Text style={{ color: t.ink, fontSize: 14 }}>
             <Text style={{ color: t.ink2 }}>取得　</Text>
             {fmtReset(g.data?.fetched_at)}

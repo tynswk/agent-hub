@@ -16,10 +16,17 @@ export type Session = {
 };
 export type Limit = { id: string; remain: number | null; reset: number | null };
 
-export type Credit = { amount: number; currency: string; fetched_at: number };
+export type Credit = { amount: number; currency: string; expires?: string };
+export type Credits = { gemini: Credit | null; gcp: Credit | null; fetched_at: number };
 
 export const LIMITS_META = [{ id: 'claude', name: 'Claude', sub: '' }];
-export const GEMINI_SHEET = 'gemini';
+// Gemini API に使える AI Pro 月次分と、GCP 無料トライアルなどそれ以外
+export const CREDITS_META = [
+  { id: 'gemini', name: 'Gemini API' },
+  { id: 'gcp', name: 'GCP' },
+] as const;
+export type CreditId = (typeof CREDITS_META)[number]['id'];
+export const CREDIT_SHEET = 'credit:';
 
 export function fmtCredit(c: Credit | null | undefined) {
   if (!c) return '—';
@@ -64,13 +71,14 @@ export function useSessions() {
     select: (d) => d.sessions ?? [],
   });
 }
+type LimitsRes = { limits?: Limit[]; credits?: Credits | null };
 const limitsQuery = {
   queryKey: ['sess', 'limits'],
-  queryFn: () => apiGet<{ limits?: Limit[]; gemini?: Credit | null }>('/api/limits'),
+  queryFn: () => apiGet<LimitsRes>('/api/limits'),
   staleTime: 60_000,
 };
-export function useGeminiCredit() {
-  return useQuery({ ...limitsQuery, select: (d) => d.gemini ?? null });
+export function useCredits() {
+  return useQuery({ ...limitsQuery, select: (d) => d.credits ?? null });
 }
 export function useLimits() {
   return useQuery({
@@ -87,18 +95,16 @@ export function useLimits() {
 export const reloadSessions = () => queryClient.refetchQueries({ queryKey: ['sess', 'list'] });
 export const reloadLimits = () => queryClient.refetchQueries({ queryKey: ['sess', 'limits'] });
 
-// Gemini API のクレジットは取得に Chrome を起動するので、引っ張って更新したときだけ取りに行く
+// クレジットは取得に Chrome を起動する（30〜50秒）ので、引っ張って更新したときだけ取りに行く
 export const creditUi = createStore({ loading: false });
-export async function refreshGeminiCredit() {
+export async function refreshCredits() {
   if (creditUi.get().loading) return;
   creditUi.set({ loading: true });
   try {
-    const r = await apiPost<{ gemini: Credit | null }>('/api/limits/gemini', {});
-    queryClient.setQueryData<{ limits?: Limit[]; gemini?: Credit | null }>(['sess', 'limits'], (d) =>
-      d ? { ...d, gemini: r.gemini } : d,
-    );
+    const r = await apiPost<{ credits: Credits }>('/api/limits/credits', {});
+    queryClient.setQueryData<LimitsRes>(['sess', 'limits'], (d) => (d ? { ...d, credits: r.credits } : d));
   } catch (e) {
-    toast(e instanceof Error ? e.message : 'Geminiのクレジットを取得できません');
+    toast(e instanceof Error ? e.message : 'クレジットを取得できません');
   } finally {
     creditUi.set({ loading: false });
   }
