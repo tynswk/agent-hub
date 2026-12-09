@@ -12,6 +12,7 @@ import { ScreenShell } from '@/components/ScreenShell';
 import { toast } from '@/components/Toast';
 import { ApiError, apiGet } from '@/lib/api';
 import {
+  GEMINI_SHEET,
   LIMITS_META,
   type Session,
   ago,
@@ -22,6 +23,8 @@ import {
   reloadSessions,
   sessUi,
   toggleSession,
+  fmtCredit,
+  useGeminiCredit,
   useLimits,
   useSessions,
 } from '@/lib/sessions';
@@ -83,6 +86,7 @@ export default function SessionsScreen() {
   const insets = useSafeAreaInsets();
   const q = useSessions();
   const lq = useLimits();
+  const gq = useGeminiCredit();
   const { pending, starting } = sessUi.useStore();
   const [refreshing, setRefreshing] = useState(false);
   const folderRequest = useRef(0);
@@ -180,6 +184,24 @@ export default function SessionsScreen() {
           </Text>
         </Press>
       ))}
+      <Press
+        mode="dim"
+        style={styles.lim}
+        onPress={() => {
+          limSheet.set({ id: GEMINI_SHEET });
+          router.push('/limit');
+        }}
+      >
+        <Text style={[styles.limNm, { color: t.ink }]} numberOfLines={1}>
+          Gemini API
+        </Text>
+        <Text style={[styles.credit, { color: gq.data ? t.ink : t.ink2 }]} numberOfLines={1}>
+          {fmtCredit(gq.data)}
+        </Text>
+        <Text style={[styles.limSub, { color: t.ink2 }]} numberOfLines={1}>
+          {' '}
+        </Text>
+      </Press>
     </View>
   );
 
@@ -224,8 +246,9 @@ export default function SessionsScreen() {
 
 const styles = StyleSheet.create({
   plus: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  lims: { flex: 1, flexDirection: 'row', marginRight: 8, alignSelf: 'stretch' },
-  lim: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 1, minWidth: 0 },
+  lims: { flex: 1, flexDirection: 'row', gap: 18, marginRight: 8, alignSelf: 'stretch' },
+  lim: { alignItems: 'center', justifyContent: 'center', gap: 1, minWidth: 44 },
+  credit: { height: 22, lineHeight: 22, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
   limNm: { fontSize: 9.5, fontWeight: '600', lineHeight: 11 },
   limSub: { fontSize: 8.5, lineHeight: 10 },
   srow: {

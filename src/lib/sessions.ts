@@ -16,12 +16,16 @@ export type Session = {
 };
 export type Limit = { id: string; remain: number | null; reset: number | null };
 
-export const LIMITS_META = [
-  { id: 'claude', name: 'Claude', sub: '' },
-  { id: 'chatgpt', name: 'ChatGPT', sub: '' },
-  { id: 'agy-gemini', name: 'Antigravity', sub: 'Gemini系' },
-  { id: 'agy-gpt', name: 'Antigravity', sub: 'GPT系' },
-];
+export type Credit = { amount: number; currency: string; fetched_at: number };
+
+export const LIMITS_META = [{ id: 'claude', name: 'Claude', sub: '' }];
+export const GEMINI_SHEET = 'gemini';
+
+export function fmtCredit(c: Credit | null | undefined) {
+  if (!c) return '—';
+  if (c.currency === 'USD') return '$' + c.amount.toFixed(2);
+  return '¥' + String(Math.round(c.amount)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
 
 export const keyOf = (s: { kind: string; id: string }) => `${s.kind}:${s.id}`;
 
@@ -60,10 +64,17 @@ export function useSessions() {
     select: (d) => d.sessions ?? [],
   });
 }
+const limitsQuery = {
+  queryKey: ['sess', 'limits'],
+  queryFn: () => apiGet<{ limits?: Limit[]; gemini?: Credit | null }>('/api/limits'),
+  staleTime: 60_000,
+};
+export function useGeminiCredit() {
+  return useQuery({ ...limitsQuery, select: (d) => d.gemini ?? null });
+}
 export function useLimits() {
   return useQuery({
-    queryKey: ['sess', 'limits'],
-    queryFn: () => apiGet<{ limits?: Limit[] }>('/api/limits'),
+    ...limitsQuery,
     select: (d) => {
       const m: Record<string, Limit> = {};
       (d.limits ?? []).forEach((x) => {
@@ -71,7 +82,6 @@ export function useLimits() {
       });
       return m;
     },
-    staleTime: 60_000,
   });
 }
 export const reloadSessions = () => queryClient.refetchQueries({ queryKey: ['sess', 'list'] });
