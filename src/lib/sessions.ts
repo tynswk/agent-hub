@@ -87,6 +87,23 @@ export function useLimits() {
 export const reloadSessions = () => queryClient.refetchQueries({ queryKey: ['sess', 'list'] });
 export const reloadLimits = () => queryClient.refetchQueries({ queryKey: ['sess', 'limits'] });
 
+// Gemini API のクレジットは取得に Chrome を起動するので、引っ張って更新したときだけ取りに行く
+export const creditUi = createStore({ loading: false });
+export async function refreshGeminiCredit() {
+  if (creditUi.get().loading) return;
+  creditUi.set({ loading: true });
+  try {
+    const r = await apiPost<{ gemini: Credit | null }>('/api/limits/gemini', {});
+    queryClient.setQueryData<{ limits?: Limit[]; gemini?: Credit | null }>(['sess', 'limits'], (d) =>
+      d ? { ...d, gemini: r.gemini } : d,
+    );
+  } catch (e) {
+    toast(e instanceof Error ? e.message : 'Geminiのクレジットを取得できません');
+  } finally {
+    creditUi.set({ loading: false });
+  }
+}
+
 // ▶ 再開 / ■ 停止
 export async function toggleSession(s: Session) {
   const k = keyOf(s);

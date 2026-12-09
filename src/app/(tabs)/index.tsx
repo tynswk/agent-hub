@@ -13,12 +13,14 @@ import { toast } from '@/components/Toast';
 import { ApiError, apiGet } from '@/lib/api';
 import {
   GEMINI_SHEET,
+  creditUi,
   LIMITS_META,
   type Session,
   ago,
   isFresh,
   keyOf,
   limSheet,
+  refreshGeminiCredit,
   reloadLimits,
   reloadSessions,
   sessUi,
@@ -87,6 +89,7 @@ export default function SessionsScreen() {
   const q = useSessions();
   const lq = useLimits();
   const gq = useGeminiCredit();
+  const { loading: creditLoading } = creditUi.useStore();
   const { pending, starting } = sessUi.useStore();
   const [refreshing, setRefreshing] = useState(false);
   const folderRequest = useRef(0);
@@ -146,6 +149,7 @@ export default function SessionsScreen() {
 
   const onRefresh = async () => {
     setRefreshing(true);
+    void refreshGeminiCredit();
     await Promise.allSettled([q.refetch(), lq.refetch()]);
     setRefreshing(false);
   };
@@ -195,7 +199,7 @@ export default function SessionsScreen() {
         <Text style={[styles.limNm, { color: t.ink }]} numberOfLines={1}>
           Gemini API
         </Text>
-        <Text style={[styles.credit, { color: gq.data ? t.ink : t.ink2 }]} numberOfLines={1}>
+        <Text style={[styles.credit, { color: gq.data && !creditLoading ? t.ink : t.ink2 }]} numberOfLines={1}>
           {fmtCredit(gq.data)}
         </Text>
         <Text style={[styles.limSub, { color: t.ink2 }]} numberOfLines={1}>
