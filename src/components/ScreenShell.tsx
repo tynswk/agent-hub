@@ -1,27 +1,31 @@
 import { BlurView } from 'expo-blur';
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { COLUMN_MAX, useControlsInset } from '@/lib/layout';
 import { HEADER_H, useTheme } from '@/theme';
-import { useWindowControlsInset } from '../../modules/window-controls/src';
 
 export function ScreenShell({
   title,
   right,
+  column,
   children,
 }: {
   title: ReactNode;
   right?: ReactNode;
+  // 1 列表示の画面：内容を最大 720pt で中央に置く
+  column?: boolean;
   children?: ReactNode;
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const wc = useWindowControlsInset();
-  // 信号機が出ているときは、その右隣・縦中心に揃える
-  const withControls = wc.left > 0;
-  const shiftY = withControls && wc.top > 0 ? wc.top / 2 - (insets.top + HEADER_H / 2) : 0;
+  const { width } = useWindowDimensions();
+  const colEdge = column ? Math.max(0, (width - COLUMN_MAX) / 2) : 0;
+  // 信号機が出ているときは、その右隣・縦中心に揃える（この列の左辺が信号機に重なるときだけ）
+  const wc = useControlsInset(colEdge);
+  const shiftY = wc.active && wc.top > 0 ? wc.top / 2 - (insets.top + HEADER_H / 2) : 0;
   return (
-    <View style={[styles.flex, { backgroundColor: t.paper }]}>
+    <View style={[styles.flex, { backgroundColor: t.paper }, column && styles.column]}>
       <View style={styles.flex}>{children}</View>
       <View
         style={[
@@ -35,7 +39,7 @@ export function ScreenShell({
           style={[
             styles.titleRow,
             { paddingTop: insets.top, transform: [{ translateY: shiftY }] },
-            withControls && { paddingLeft: wc.left + 8 },
+            wc.active && { paddingLeft: wc.left + 8 },
           ]}
         >
           {typeof title === 'string' ? <Text style={[styles.title, { color: t.ink }]}>{title}</Text> : title}
@@ -48,6 +52,7 @@ export function ScreenShell({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  column: { width: '100%', maxWidth: COLUMN_MAX, alignSelf: 'center' },
   header: {
     position: 'absolute',
     top: 0,

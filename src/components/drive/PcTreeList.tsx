@@ -1,6 +1,5 @@
 'use no memo';
 import { useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query';
-import { router } from 'expo-router';
 import { ChevronDown, ChevronRight, Folder, FolderOpen, Pin } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -12,6 +11,8 @@ import { Skeleton, SkeletonGate, SkeletonText } from '@/components/Skeleton';
 import { Press } from '@/components/Press';
 import { toast } from '@/components/Toast';
 import { ApiError } from '@/lib/api';
+import { openPcFile } from '@/lib/drive/open';
+import { previewStore } from '@/lib/drive/preview';
 import { ago } from '@/lib/drive/util';
 import {
   childrenQuery, initPcPins, pcKey, pcTree, rootsQuery, togglePcFolder, togglePcPin,
@@ -84,6 +85,7 @@ export function PcTreeList() {
   const insets = useSafeAreaInsets();
   const rowHeight = Math.max(48, Math.ceil(fontScale * 26 + 16));
   const { open, pins, target: pending } = pcTree.useStore();
+  const sel = previewStore.useStore().sel;
   const roots = useQuery(rootsQuery);
   const folders = useQueries({ queries: open.map(childrenQuery), combine: combineFolders });
   const children = useMemo(() => new Map(open.map((f, i) => [pcKey(f), folders[i]])), [open, folders]);
@@ -155,11 +157,12 @@ export function PcTreeList() {
     if (row.kind === 'file') {
       const { name, path, size, t: modified } = row.entry;
       const Icon = kindIcon(previewKind(name));
+      const selected = sel?.kind === 'pc' && sel.root === row.root && sel.path === path;
       return (
-        <Press style={rowStyle} accessibilityRole="button" accessibilityLabel={name} onPress={() =>
-          router.push({ pathname: '/pc-viewer', params: { root: row.root, path, name, size: String(size), t: String(modified) } })}>
-          <Icon size={20} color={t.ink2} strokeWidth={1.9} />
-          <View style={styles.name}><FileName name={name} style={{ color: t.ink, fontSize: 16 }} /></View>
+        <Press style={[rowStyle, selected && { backgroundColor: t.freshBg }]} accessibilityRole="button" accessibilityLabel={name}
+          onPress={() => openPcFile({ root: row.root, path, name, size, t: modified })}>
+          <Icon size={20} color={selected ? t.fresh : t.ink2} strokeWidth={1.9} />
+          <View style={styles.name}><FileName name={name} style={{ color: selected ? t.fresh : t.ink, fontSize: 16 }} /></View>
           <Text style={[styles.secondary, { color: t.ink2 }]}>{ago(modified)}</Text>
         </Press>
       );

@@ -41,7 +41,7 @@ export default function TabsLayout() {
   if (!initial) return null;
   return (
     <View style={[styles.flex, { opacity: ready ? 1 : 0 }]}>
-      <View style={styles.col}>
+      <View style={styles.flex}>
         <Tabs
           tabBar={(props) => <PillTabBar {...props} />}
           screenOptions={{
@@ -59,8 +59,7 @@ export default function TabsLayout() {
   );
 }
 
-// iPad など広い画面では 720pt の列を中央に置く
+// 幅の使い方は各タブが決める（1 列の画面は ScreenShell の column で最大 720pt の中央寄せ）
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  col: { flex: 1, width: '100%', maxWidth: 720, alignSelf: 'center' },
 });

@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { OfflineList } from '@/components/drive/OfflineList';
+import { PreviewPane } from '@/components/drive/PreviewPane';
 import { FileListSkeleton, RecentList } from '@/components/drive/RecentList';
 import { PcTreeList } from '@/components/drive/PcTreeList';
 import { TreeList } from '@/components/drive/TreeList';
@@ -17,6 +18,7 @@ import { findByPath, getMeta } from '@/lib/drive/api';
 import { authStore, login } from '@/lib/drive/auth';
 import { driveLogout, driveUi, initDriveUi } from '@/lib/drive/data';
 import { openFile } from '@/lib/drive/open';
+import { useLayoutClass } from '@/lib/layout';
 import { fileLocation, pcTree } from '@/lib/pcTree';
 import { HEADER_H, useTheme } from '@/theme';
 
@@ -50,6 +52,7 @@ function LoginView() {
 export default function DriveScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const split = useLayoutClass() !== 'compact';
   const auth = authStore.useStore();
   const ui = driveUi.useStore();
   const params = useLocalSearchParams<{ id?: string; path?: string; pcRoot?: string; pcPath?: string }>();
@@ -95,7 +98,7 @@ export default function DriveScreen() {
     ...(Platform.OS === 'web' ? [] : [{ key: 'offline' as const, label: 'オフライン' }]),
   ];
   const locationName = places.find((p) => p.key === place)?.label ?? 'Google Drive';
-  return (
+  const shell = (
     <ScreenShell
       title={
         <GlassMenu selectedKey={place} width={190} items={places.map(({ key, label }) => ({
@@ -118,6 +121,14 @@ export default function DriveScreen() {
         : auth.status === 'loading' ? <View style={{ paddingTop: insets.top + HEADER_H + 8 }}><FileListSkeleton /></View>
         : ui.mode === 'recent' ? <RecentList onOpen={openFile} /> : <TreeList onOpen={openFile} />}
     </ScreenShell>
+  );
+  // medium・wide：左にツリー、右にプレビュー
+  if (!split) return shell;
+  return (
+    <View style={styles.split}>
+      <View style={styles.tree}>{shell}</View>
+      <PreviewPane left={TREE_W} />
+    </View>
   );
 }
 
@@ -143,7 +154,11 @@ function DriveMenu({ mode }: { mode: 'recent' | 'tree' }) {
   );
 }
 
+const TREE_W = 340;
+
 const styles = StyleSheet.create({
+  split: { flex: 1, flexDirection: 'row' },
+  tree: { width: TREE_W },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   loginBtn: {
     height: 48,

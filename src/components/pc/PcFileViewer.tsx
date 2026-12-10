@@ -1,0 +1,102 @@
+'use no memo';
+// 自宅PCのファイルのビューア。全画面ルート（/pc-viewer）と、ファイルタブの右ペインの両方で使う
+import { router } from 'expo-router';
+import { Maximize2, Share as ShareIcon, X } from 'lucide-react-native';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { Alert, Platform, Share, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FileName } from '@/components/drive/parts';
+import { Loader } from '@/components/Loader';
+import { PcPreview, PreviewStatus } from '@/components/pc/PcPreview';
+import { temporaryFile } from '@/components/pc/fileContent';
+import { Press } from '@/components/Press';
+import { API_BASE } from '@/lib/api';
+import { ago, fmtSize } from '@/lib/drive/util';
+import { openPcFile } from '@/lib/drive/open';
+import { selectPreview } from '@/lib/drive/preview';
+import { PaneCtx, useControlsInset } from '@/lib/layout';
+import { HEADER_H, useTheme } from '@/theme';
+
+export type PcParams = { root?: string; path?: string; name?: string; size?: string; t?: string };
+
+export function PcFileViewer({ root, path, name, size, t }: PcParams) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const embedded = useContext(PaneCtx).embedded;
+  const wc = useControlsInset();
+  const withControls = wc.active;
+  const [attempt, setAttempt] = useState(0);
+  const [sharing, setSharing] = useState(false);
+  const shareRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => { shareRequest.current?.abort(); }, []);
+
+  const fileName = path?.split(/[\\/]/).pop() || name || 'ファイル';
+  const length = size && Number.isFinite(Number(size)) ? Number(size) : undefined;
+  const modified = Number(t);
+  const url = root && path && (Platform.OS === 'web' || API_BASE)
+    ? `${API_BASE}/api/files/content?root=${encodeURIComponent(root)}&path=${encodeURIComponent(path)}`
+    : '';
+  const top = withControls ? 0 : insets.top;
+  // 右ペインの中は、左のヘッダ（ScreenShell）と高さを揃える
+  const base = embedded ? HEADER_H : 52;
+  const headerH = withControls ? Math.max(base, wc.top) : base + top;
+  const metadata = [modified > 0 ? ago(modified) + 'に更新' : '', fmtSize(length)].filter(Boolean).join(' ・ ');
+
+  async function share() {
+    if (!url || shareRequest.current) return;
+    const request = new AbortController();
+    shareRequest.current = request;
+    setSharing(true);
+    try {
+      const downloaded = await temporaryFile(url, fileName, request.signal);
+      try {
+        if (!request.signal.aborted) await Share.share({ url: downloaded.file.uri });
+      } finally {
+        downloaded.dispose();
+      }
+    } catch (e) {
+      if (!request.signal.aborted) {
+        Alert.alert('保存・共有できませんでした', e instanceof Error ? e.message : undefined, [
+          { text: '閉じる', style: 'cancel' },
+          { text: '再試行', onPress: () => void share() },
+        ]);
+      }
+    } finally {
+      shareRequest.current = null;
+      if (!request.signal.aborted) setSharing(false);
+    }
+  }
+
+  return <View style={[styles.flex, { backgroundColor: theme.paper, paddingBottom: embedded ? 0 : insets.bottom }]}>
+    <View style={[styles.header, { paddingTop: top, minHeight: headerH, borderBottomColor: theme.line },
+      withControls && { paddingLeft: wc.left + 8 }]}>
+      <Press mode="dim"
+        onPress={() => embedded ? selectPreview(null) : router.canGoBack() ? router.back() : router.replace('/drive')}
+        style={styles.button} accessibilityRole="button" accessibilityLabel="閉じる">
+        <X size={21} color={theme.ink} />
+      </Press>
+      <View style={styles.title}>
+        <FileName name={fileName} style={{ color: theme.ink, fontSize: 16, fontWeight: '700' }} />
+      </View>
+      {embedded && root && path ? <Press mode="dim" onPress={() => openPcFile({ root, path, name: fileName, size: length, t: modified > 0 ? modified : undefined }, true)}
+        style={styles.button} accessibilityRole="button" accessibilityLabel="全画面で開く">
+        <Maximize2 size={19} color={theme.ink} />
+      </Press> : null}
+      {Platform.OS === 'ios' && url ? <Press mode="dim" disabled={sharing} onPress={() => void share()}
+        style={styles.button} accessibilityRole="button" accessibilityLabel="ファイルを保存・共有">
+        {sharing ? <Loader size={20} /> : <ShareIcon size={20} color={theme.ink} />}
+      </Press> : null}
+    </View>
+    {metadata ? <Text style={[styles.meta, { color: theme.ink2 }]}>{metadata}</Text> : null}
+    {url ? <PcPreview key={attempt} url={url} name={fileName} size={length} retry={() => setAttempt(n => n + 1)} />
+      : <PreviewStatus message="ファイルの場所を確認できませんでした" />}
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, borderBottomWidth: StyleSheet.hairlineWidth },
+  title: { flex: 1, minWidth: 0, paddingHorizontal: 6 },
+  button: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
+  meta: { fontSize: 13, paddingHorizontal: 16, paddingVertical: 8 },
+});

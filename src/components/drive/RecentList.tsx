@@ -16,6 +16,7 @@ import { type DFile, reg } from '@/lib/drive/api';
 import { startPoll } from '@/lib/drive/poll';
 import { ALL, checkRecent, driveUi, loadRecent, pinStore, recentStore, setScope } from '@/lib/drive/data';
 import { nowPlaying } from '@/lib/drive/media';
+import { previewStore } from '@/lib/drive/preview';
 import { canSave, useOfflineRow } from '@/lib/drive/offline';
 import { ago, freshness, groupOf } from '@/lib/drive/util';
 import { BAR_H, HEADER_H, useTheme } from '@/theme';
@@ -48,6 +49,8 @@ export function FileRow({
   const off = useOfflineRow(f.id);
   const box = useRef<ComponentRef<typeof View>>(null);
   const playId = nowPlaying.useStore().id;
+  const sel = previewStore.useStore().sel;
+  const selected = sel?.kind === 'drive' && sel.id === f.id;
   const fr = freshness(f.t);
   const playing = playId === f.id;
   const accent = playing || fr === 'fresh';
@@ -65,7 +68,7 @@ export function FileRow({
           : undefined
       }
       delayLongPress={380}
-      style={[styles.row, { paddingLeft: 18 + indent }]}
+      style={[styles.row, { paddingLeft: 18 + indent }, selected && { backgroundColor: t.freshBg }]}
     >
       <View style={styles.ico}>
         <KindIcon file={f} color={playing ? t.fresh : fr === 'fresh' ? t.fresh : t.ink2} />
@@ -302,7 +305,7 @@ const styles = StyleSheet.create({
     paddingLeft: 12,
     gap: 7,
   },
-  input: { flex: 1, fontSize: 15.5, paddingVertical: 0, height: 38 },
+  input: { flex: 1, minWidth: 0, fontSize: 15.5, paddingVertical: 0, height: 38 },
   clear: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
   scope: {
     height: 38,

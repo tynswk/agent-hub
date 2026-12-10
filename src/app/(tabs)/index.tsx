@@ -2,17 +2,20 @@ import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect } from 'expo-router';
 import { FolderOpen, Play, Plus } from 'lucide-react-native';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { AppState, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { AppState, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ElevatedApprovalBar, ElevatedSecretButton } from '@/components/ElevatedApprovalBar';
 import { LimitRing } from '@/components/LimitRing';
 import { Loader } from '@/components/Loader';
 import { Press } from '@/components/Press';
+import { NewSessionFields, useNewSession } from '@/components/NewSessionForm';
 import { ScreenShell } from '@/components/ScreenShell';
 import { Skeleton, SkeletonGate, SkeletonText } from '@/components/Skeleton';
 import { toast } from '@/components/Toast';
+import { UsagePanel } from '@/components/UsagePanel';
 import { ApiError, apiGet } from '@/lib/api';
+import { PaneCtx, useLayoutClass, useRecentlyResized } from '@/lib/layout';
 import {
   CREDITS_META,
   CREDIT_SHEET,
@@ -25,6 +28,7 @@ import {
   limSheet,
   refreshCredits,
   reloadLimits,
+  beginSession,
   reloadSessions,
   sessUi,
   toggleSession,
@@ -39,12 +43,22 @@ const SLIDE = LinearTransition.duration(240);
 
 type Item = { t: 'sec'; key: string; label: string } | { t: 'row'; key: string; s: Session };
 
-function Row({ s, busy, onFolder }: { s: Session; busy: boolean; onFolder: (id: string) => void }) {
+function Row({
+  s,
+  busy,
+  quiet,
+  onFolder,
+}: {
+  s: Session;
+  busy: boolean;
+  quiet: boolean;
+  onFolder: (id: string) => void;
+}) {
   const t = useTheme();
   const model = s.model && !s.model.startsWith('<') ? s.model : '';
   const fresh = isFresh(s.last_active);
   return (
-    <Animated.View layout={SLIDE} style={[styles.srow, { borderBottomColor: t.glassBrd }]}>
+    <Animated.View layout={quiet ? undefined : SLIDE} style={[styles.srow, { borderBottomColor: t.glassBrd }]}>
       <View
         style={[styles.dot, fresh ? { backgroundColor: t.fresh } : { backgroundColor: t.ink2, opacity: 0.35 }]}
       />
@@ -119,9 +133,50 @@ export function SessionListSkeleton() {
   );
 }
 
+// wide の右列：使用量の詳細・管理者承認・新規起動
+function SessionSide() {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  const form = useNewSession();
+  const { starting } = sessUi.useStore();
+  const start = () => {
+    if (starting) return;
+    const req = form.request();
+    const file = form.file;
+    form.reset();
+    void beginSession(req, file);
+  };
+  return (
+    <ScreenShell title="">
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingTop: insets.top + HEADER_H, paddingBottom: BAR_H + insets.bottom + 48 }}
+      >
+        <ElevatedApprovalBar />
+        <UsagePanel />
+        <NewSessionFields s={form} />
+        <View style={styles.startRow}>
+          <Press
+            mode="dim"
+            disabled={!!starting}
+            onPress={start}
+            style={[styles.start, { backgroundColor: t.fresh, opacity: starting ? 0.5 : 1 }]}
+            accessibilityLabel="セッションを開始"
+          >
+            <Play size={19} color="#000" fill="#000" style={{ marginLeft: 2 }} />
+          </Press>
+        </View>
+      </ScrollView>
+    </ScreenShell>
+  );
+}
+
 export default function SessionsScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const wide = useLayoutClass() === 'wide';
+  const { width } = useWindowDimensions();
+  const quiet = useRecentlyResized();
   const q = useSessions();
   const lq = useLimits();
   const cq = useCredits();
@@ -268,8 +323,7 @@ export default function SessionsScreen() {
     </View>
   );
 
-  return (
-    <ScreenShell title={limits} right={rightActions}>
+  const list = (
       <Animated.ScrollView
         contentContainerStyle={{ paddingTop: top, paddingBottom: BAR_H + insets.bottom + 48 }}
         refreshControl={
@@ -281,14 +335,14 @@ export default function SessionsScreen() {
           />
         }
       >
-        <ElevatedApprovalBar />
+        {wide ? null : <ElevatedApprovalBar />}
         {items.map((it) =>
           it.t === 'sec' ? (
-            <Animated.Text key={it.key} layout={SLIDE} style={[styles.sec, { color: t.ink2 }]}>
+            <Animated.Text key={it.key} layout={quiet ? undefined : SLIDE} style={[styles.sec, { color: t.ink2 }]}>
               {it.label}
             </Animated.Text>
           ) : (
-            <Row key={it.key} s={it.s} busy={keyOf(it.s) in pending} onFolder={openFolder} />
+            <Row key={it.key} s={it.s} busy={keyOf(it.s) in pending} quiet={quiet} onFolder={openFolder} />
           ),
         )}
         {!items.length ? (
@@ -301,12 +355,39 @@ export default function SessionsScreen() {
           )
         ) : null}
       </Animated.ScrollView>
+  );
 
+  if (wide) {
+    return (
+      <View style={styles.split}>
+        <View style={styles.main}>
+          <ScreenShell title="セッション" right={<ElevatedSecretButton />}>
+            {list}
+          </ScreenShell>
+        </View>
+        <PaneCtx.Provider value={{ left: Math.max(0, width - SIDE_W), embedded: false }}>
+          <View style={[styles.side, { borderLeftColor: t.line }]}>
+            <SessionSide />
+          </View>
+        </PaneCtx.Provider>
+      </View>
+    );
+  }
+  return (
+    <ScreenShell title={limits} right={rightActions} column>
+      {list}
     </ScreenShell>
   );
 }
 
+const SIDE_W = 360;
+
 const styles = StyleSheet.create({
+  split: { flex: 1, flexDirection: 'row' },
+  main: { flex: 1, minWidth: 0 },
+  side: { width: SIDE_W, borderLeftWidth: StyleSheet.hairlineWidth },
+  startRow: { alignItems: 'flex-end', paddingHorizontal: 16, paddingTop: 16 },
+  start: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   rightRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   plus: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   lims: { flex: 1, flexDirection: 'row', gap: 18, marginRight: 8, alignSelf: 'stretch' },

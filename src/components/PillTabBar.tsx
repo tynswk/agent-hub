@@ -47,6 +47,7 @@ export function PillTabBar({ state, descriptors, navigateToTab }: BottomTabBarPr
 
   useEffect(() => {
     pos.value = tabBoot.instant ? state.index : withSpring(state.index, SPRING);
+    tabBoot.current = state.routes[state.index].name;
     AsyncStorage.setItem(LAST_TAB_KEY, state.routes[state.index].name).catch(() => {});
   }, [state.index, state.routes, pos]);
 

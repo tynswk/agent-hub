@@ -2,7 +2,7 @@
 // md・テキスト/コード・HTML のビューア。表示／生の切替、編集、保存時の3方向マージ、15秒ごとの更新確認
 import { useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   AppState,
@@ -26,10 +26,12 @@ import { type DFile, DriveError, fetchText, findByPath, getVersion, parentDirs, 
 import { putBodyText, readBodyText } from '@/lib/drive/cache';
 import { diff3, mergedText } from '@/lib/drive/diff';
 import { localBody, putOfflineText } from '@/lib/drive/offline';
-import { openFile } from '@/lib/drive/open';
+import { openFile, openViewer } from '@/lib/drive/open';
+import { selectPreview, setPreviewDirtyCheck } from '@/lib/drive/preview';
 import { startPoll } from '@/lib/drive/poll';
 import { ago, fmtSize, freshness } from '@/lib/drive/util';
 import { useDiscardGuard } from '@/lib/discard';
+import { PaneCtx } from '@/lib/layout';
 import { MONO, useTheme } from '@/theme';
 
 type K = 'md' | 'code' | 'html';
@@ -55,7 +57,19 @@ export function DocViewer({ file, kind }: { file: DFile; kind: K }) {
   const loadingRef = useRef(false);
 
   const dirty = editing && draft !== editBase.current;
-  const { close } = useDiscardGuard(dirty);
+  // 右ペインの中では、閉じる・別ファイルへ移るときの破棄確認を selectPreview が担う
+  const embedded = useContext(PaneCtx).embedded;
+  const guard = useDiscardGuard(dirty && !embedded);
+  const close = embedded ? () => selectPreview(null) : guard.close;
+  const dirtyRef = useRef(false);
+  useEffect(() => {
+    dirtyRef.current = dirty;
+  }, [dirty]);
+  useEffect(() => {
+    if (!embedded) return;
+    setPreviewDirtyCheck(() => dirtyRef.current);
+    return () => setPreviewDirtyCheck(null);
+  }, [embedded]);
 
   const applyMeta = (m: Meta) =>
     setF((cur) => {
@@ -258,13 +272,13 @@ export function DocViewer({ file, kind }: { file: DFile; kind: K }) {
           toast('リンク先が見つかりません');
           return;
         }
-        openFile(target);
+        openFile(target, !embedded);
       } catch (e) {
         console.warn('link', e);
         toast('リンク先を開けませんでした');
       }
     },
-    [file],
+    [file, embedded],
   );
 
   const bottom = insets.bottom + 24;
@@ -330,7 +344,8 @@ export function DocViewer({ file, kind }: { file: DFile; kind: K }) {
           <ViewerHeader
             file={f}
             onClose={close}
-            onFullscreen={text != null ? () => setFullscreen(true) : undefined}
+            onFullscreen={text != null && !embedded ? () => setFullscreen(true) : undefined}
+            onExpand={embedded ? () => openViewer(file, true) : undefined}
             edit={
               editable && text != null
                 ? { editing, busy: saving, onEdit: enterEdit, onSave: () => void saveEdit(), onCancel: cancelEdit }

@@ -85,7 +85,7 @@
 
 - **モックは本番バンドルに入らない**：`process.env.EXPO_PUBLIC_DRIVE_MOCK === '1'` / `EXPO_PUBLIC_MOCK_WRITES === '1'` を使う場所で直接比較し、モック本体（`src/lib/drive/mock.ts`、`src/lib/apiMock.ts`、`assets/mock/sample.mp4`）は分岐の中で `require` する。env なしの `npx expo export --platform ios` で、バンドルと assets に mock 本体・sample.mp4 が無いことを確認した（Hermes バイトコードにはプロパティ名の文字列だけ残る）。
 - **クイックアクション「撮影」**：`expo-quick-actions`。静的な項目は config plugin（`iosActions`）で Info.plist の `UIApplicationShortcutItems` に入る（SF Symbol `camera`）。起動処理は `src/lib/quickActions.ts`（`(tabs)/_layout` で呼ぶ）。Expo Go（`Constants.appOwnership === 'expo'`）では読み込まず、`require` 失敗も握りつぶす。押すと家計簿タブへ移動して `capture(false)`（`src/lib/capture.ts`）でカメラを起動。
-- **iPad**：`(tabs)/_layout` で列を最大 720pt・中央寄せ（ピルバー・ミニプレーヤー・各ヘッダもこの列の中）。シートは formSheet なので iPad では OS が幅を決める。
+- **iPad**：幅の使い方は「レイアウト段階」の節を参照。シートは formSheet なので iPad では OS が幅を決める。
 - **Drive の新着ピル**：検索欄の下（先頭行の上）に浮かべる。
 - モデル名が `<` で始まる内部値（`<synthetic>` 等）は一覧に出さない。
 - ダークモードは全画面を目視して、theme.ts の変更は不要だった。
@@ -118,3 +118,18 @@ PCのファイルは読み取り専用。iOSではPDF・画像・Markdown・コ�
 - `modules/window-controls`（ローカル Expo モジュール）が信号機の占める左幅 `left` と領域の下端 `top` を測り、`useWindowControlsInset()` で JS に渡す。信号機が無い環境は 0。
 - ヘッダ（`ScreenShell`・`ViewerHeader`・`pc-viewer`）は `left > 0` のとき左パディングに足し、縦中心を信号機に合わせる。
 - ネイティブ依存が増えたので `runtimeVersion` は "2"。
+
+## レイアウト段階（iPad アダプティブ）
+
+- `useLayoutClass()`（`src/lib/layout.tsx`）：`useWindowDimensions().width` で `compact`（<600）／`medium`（600〜999）／`wide`（≥1000）。端末種別ではなくウインドウ幅で決めるので Web 版も同じ。幅が変わったときの切替にアニメーションは付けない（セッション一覧の並べ替えアニメーションも、幅変化の直後 0.4 秒は止める）。
+- `(tabs)/_layout` は幅を制限しない。下部ピルバー・ミニプレーヤーは従来どおり画面下で中央寄せ。各タブが自分で列を組み、1 列の画面（compact 以外で 1 列のもの）は `ScreenShell` の `column` で内容を最大 720pt・中央寄せにする（ヘッダもその列の中）。
+- **ファイル**（medium・wide）：左にツリー 340pt 固定、右にプレビューペイン（`PreviewPane`）。`openViewer` / `openPcFile`（`lib/drive/open.ts`）が、compact は従来どおり `/viewer`・`/pc-viewer` へ全画面遷移、それ以外は `previewStore`（`lib/drive/preview.ts`）の選択を替える。ほかのタブから呼ばれたときはファイルタブへ移る。`/viewer`・`/pc-viewer` の中身は `DriveFileViewer`・`PcFileViewer` に切り出し、ルートは薄いラッパー。ペイン内（`PaneCtx.embedded`）は × が選択解除、Maximize2 が全画面表示（`forceRoute`）。編集中の変更があるときは、選択解除・別ファイルへの切替で破棄の確認を出す（`selectPreview`。Web は `window.confirm`）。未選択の右ペインは空。選択中のファイルはツリー・最近の行で `freshBg`（琥珀の薄い塗り）。ペイン下端はピルバーに隠れないよう余白を取る。
+- **家計簿**（wide）：左列（42%）に月移動・月合計・グラフ（独立してスクロール、明細に追従しない）、右列に撮影／手入力・送信待ち・日の絞り込み・明細リスト（スワイプ削除・編集・シートは従来のまま）。medium・compact は従来の 1 列。
+- **セッション**（wide）：左に一覧（ヘッダは「セッション」と署名鍵ボタンだけ）、右列 360pt に管理者承認カード・使用量の詳細（`UsagePanel`）・新規起動フォーム（`NewSessionFields`、`session-new` シートと同じ部品）。wide では使用量チップと ＋ は出さない。medium・compact は従来どおり。
+- **ウインドウ操作ボタンの余白**：`useControlsInset()`（`lib/layout.tsx`）が、左辺がウインドウ左端に接する列のヘッダにだけ効かせる（`PaneCtx.left` と `column` の左オフセットを引いた重なり分）。右ペイン・右列・720pt に中央寄せされた列のヘッダには付かない。右ペインのヘッダ（ViewerHeader・PcFileViewer）は左のヘッダと同じ高さ（`HEADER_H`）にそろえる。
+
+## 読み込み中のスケルトン
+
+- 部品：`src/components/Skeleton.tsx`。`Skeleton`（塊）、`SkeletonText`（実物と同じ文字スタイルで高さを揃えた文字行）、`SkeletonGate`（マウントから 150ms 経つまで透明のまま場所だけ確保）、`BodySkeleton`（本文用の行）。色は `t.skel`（ダーク `#141414`、ライト `#eceef1`）の単色。全部品が共通の不透明度（1 ↔ 0.4、周期約 1 秒、reanimated）で明滅する。光の帯・グラデーションは使わない。`AccessibilityInfo.isReduceMotionEnabled` が真なら明滅しない。
+- 出すのはデータがまだ無いとき（初回・キャッシュ無し）だけ。プル更新・再取得中は既存の表示を残す。ボタン押下後の busy 表示（`Loader`）は従来のまま。
+- 対象：セッション一覧・使用量（ヘッダのチップと wide の右列）、家計簿の月合計・グラフ・明細、ファイルのツリー（Drive・PC）と最近の一覧、プレビューペイン／ビューアの本文。完成形の行・カードと同じ寸法で、レイアウトシフトを起こさない。

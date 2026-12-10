@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { Camera, ChevronLeft, ChevronRight, Clock, Pencil } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { AppState, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CatBand, Calendar, DayBars, aggregate } from '@/components/KakeiboCharts';
 import { Loader } from '@/components/Loader';
@@ -13,6 +13,7 @@ import { Skeleton, SkeletonGate, SkeletonText } from '@/components/Skeleton';
 import { SwipeRow } from '@/components/SwipeRow';
 import { toast } from '@/components/Toast';
 import { apiGet, apiPost } from '@/lib/api';
+import { PaneCtx, useLayoutClass } from '@/lib/layout';
 import {
   type Entry,
   type PendingJob,
@@ -169,6 +170,8 @@ async function deleteEntry(id: string) {
 export default function KakeiboScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const wide = useLayoutClass() === 'wide';
+  const { width } = useWindowDimensions();
   const { month, day } = kkView.useStore();
   const entriesQ = useEntries(month);
   const catsQ = useCats();
@@ -214,7 +217,7 @@ export default function KakeiboScreen() {
   const pickDay = (key: string) => {
     const next = day === key ? '' : key;
     kkView.set({ day: next });
-    if (next) {
+    if (next && !wide) {
       setTimeout(
         () =>
           listRef.current?.scrollToOffset({
@@ -281,12 +284,9 @@ export default function KakeiboScreen() {
   const pendingJobs = pendingQ.data ?? [];
   const rowBorder = { borderBottomColor: t.glassBrd };
 
-  const header = (
-    <View
-      onLayout={(e) => {
-        headH.current = e.nativeEvent.layout.height;
-      }}
-    >
+  // 月合計・操作ボタン・送信待ち／確認待ち・グラフ・日の絞り込み。wide では左右の列に振り分ける
+  const summaryNode = (
+    <>
       {!data && entriesQ.isPending ? (
         <SummarySkeleton />
       ) : (
@@ -300,6 +300,10 @@ export default function KakeiboScreen() {
           ) : null}
         </View>
       )}
+    </>
+  );
+  const actionsNode = (
+    <>
       <View style={styles.actrow}>
         <Press
           style={abtn}
@@ -318,7 +322,10 @@ export default function KakeiboScreen() {
           <Text style={{ color: t.ink, fontSize: 14 }}>手入力</Text>
         </Press>
       </View>
-
+    </>
+  );
+  const jobsNode = (
+    <>
       {local.receipts.map((r) => {
         const p = local.sending[r.key];
         const sending = p !== undefined;
@@ -424,7 +431,10 @@ export default function KakeiboScreen() {
           </SwipeRow>
         ),
       )}
-
+    </>
+  );
+  const chartsNode = (
+    <>
       {data ? (
         <>
           <DayBars ym={month} byDay={byDay} selectedDay={day} onPick={pickDay} />
@@ -435,6 +445,10 @@ export default function KakeiboScreen() {
       ) : entriesQ.isPending ? (
         <ChartsSkeleton ym={month} />
       ) : null}
+    </>
+  );
+  const dayNode = (
+    <>
       {day ? (
         <View style={styles.dayFilter}>
           <Text style={{ color: t.ink, fontSize: 13 }}>
@@ -449,72 +463,130 @@ export default function KakeiboScreen() {
           </Press>
         </View>
       ) : null}
+    </>
+  );
+
+  const header = (
+    <View
+      onLayout={(e) => {
+        headH.current = e.nativeEvent.layout.height;
+      }}
+    >
+      {summaryNode}
+      {actionsNode}
+      {jobsNode}
+      {chartsNode}
+      {dayNode}
     </View>
   );
 
-  return (
-    <ScreenShell title="家計簿" right={nav}>
-      <FlashList
-        ref={listRef}
-        data={items}
-        keyExtractor={(i) => i.key}
-        getItemType={(i) => i.t}
-        ListHeaderComponent={header}
-        ListEmptyComponent={
-          entriesQ.isError ? (
-            <Text style={[styles.empty, { color: t.ink2 }]}>
-              読み込めませんでした（{(entriesQ.error as Error).message}）
-            </Text>
-          ) : (
-            <EntriesSkeleton />
-          )
-        }
-        contentContainerStyle={{
-          paddingTop: insets.top + HEADER_H,
-          paddingBottom: BAR_H + insets.bottom + 48,
-        }}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            progressViewOffset={insets.top + HEADER_H}
-            tintColor={t.ink2}
-          />
-        }
-        renderItem={({ item }) => {
-          if (item.t === 'sec') {
-            return <Text style={[styles.sec, { color: t.ink2 }]}>{item.label}</Text>;
-          }
-          if (item.t === 'empty') {
-            return <Text style={[styles.empty, { color: t.ink2 }]}>{item.text}</Text>;
-          }
-          const r = item.e;
-          const name = r.name || r.category || '（内容なし）';
-          const sub = [r.category && r.name ? r.category : '', r.source].filter(Boolean).join(' · ');
-          return (
-            <SwipeRow onPress={() => openEdit(r)} onDelete={() => void deleteEntry(r.id)}>
-              <View style={[styles.srow, rowBorder]}>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={[styles.ttl, { color: t.ink }]} numberOfLines={1}>
-                    {name}
-                  </Text>
-                  {sub ? (
-                    <Text style={[styles.sub, { color: t.ink2, fontFamily: undefined }]} numberOfLines={1}>
-                      {sub}
-                    </Text>
-                  ) : null}
-                </View>
-                <Text style={[styles.amt, { color: t.ink }]}>{signed(r.amount)}</Text>
-              </View>
-            </SwipeRow>
-          );
-        }}
+  // wide：右の列は明細リスト（操作ボタン・送信待ち・日の絞り込みを頭に置く）
+  const listHeader = wide ? (
+    <View>
+      {actionsNode}
+      {jobsNode}
+      {dayNode}
+    </View>
+  ) : (
+    header
+  );
+
+  const list = (
+  <FlashList
+    ref={listRef}
+    data={items}
+    keyExtractor={(i) => i.key}
+    getItemType={(i) => i.t}
+    ListHeaderComponent={listHeader}
+    ListEmptyComponent={
+      entriesQ.isError ? (
+        <Text style={[styles.empty, { color: t.ink2 }]}>
+          読み込めませんでした（{(entriesQ.error as Error).message}）
+        </Text>
+      ) : (
+        <EntriesSkeleton />
+      )
+    }
+    contentContainerStyle={{
+      paddingTop: insets.top + HEADER_H,
+      paddingBottom: BAR_H + insets.bottom + 48,
+    }}
+    refreshControl={
+      <RefreshControl
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        progressViewOffset={insets.top + HEADER_H}
+        tintColor={t.ink2}
       />
+    }
+    renderItem={({ item }) => {
+      if (item.t === 'sec') {
+        return <Text style={[styles.sec, { color: t.ink2 }]}>{item.label}</Text>;
+      }
+      if (item.t === 'empty') {
+        return <Text style={[styles.empty, { color: t.ink2 }]}>{item.text}</Text>;
+      }
+      const r = item.e;
+      const name = r.name || r.category || '（内容なし）';
+      const sub = [r.category && r.name ? r.category : '', r.source].filter(Boolean).join(' · ');
+      return (
+        <SwipeRow onPress={() => openEdit(r)} onDelete={() => void deleteEntry(r.id)}>
+          <View style={[styles.srow, rowBorder]}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={[styles.ttl, { color: t.ink }]} numberOfLines={1}>
+                {name}
+              </Text>
+              {sub ? (
+                <Text style={[styles.sub, { color: t.ink2, fontFamily: undefined }]} numberOfLines={1}>
+                  {sub}
+                </Text>
+              ) : null}
+            </View>
+            <Text style={[styles.amt, { color: t.ink }]}>{signed(r.amount)}</Text>
+          </View>
+        </SwipeRow>
+      );
+    }}
+  />
+  );
+
+  if (wide) {
+    return (
+      <View style={styles.split}>
+        <View style={[styles.left, { width: `${LEFT_FRAC * 100}%` }]}>
+          <ScreenShell title="家計簿" right={nav}>
+            <ScrollView
+              contentContainerStyle={{
+                paddingTop: insets.top + HEADER_H,
+                paddingBottom: BAR_H + insets.bottom + 48,
+              }}
+            >
+              {summaryNode}
+              {chartsNode}
+            </ScrollView>
+          </ScreenShell>
+        </View>
+        <PaneCtx.Provider value={{ left: width * LEFT_FRAC, embedded: false }}>
+          <View style={[styles.right, { borderLeftColor: t.line }]}>
+            <ScreenShell title="">{list}</ScreenShell>
+          </View>
+        </PaneCtx.Provider>
+      </View>
+    );
+  }
+  return (
+    <ScreenShell title="家計簿" right={nav} column>
+      {list}
     </ScreenShell>
   );
 }
 
+const LEFT_FRAC = 0.42;
+
 const styles = StyleSheet.create({
+  split: { flex: 1, flexDirection: 'row' },
+  left: { minWidth: 0 },
+  right: { flex: 1, minWidth: 0, borderLeftWidth: StyleSheet.hairlineWidth },
   nav: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   nbtn: {
     width: 34,

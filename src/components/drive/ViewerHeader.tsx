@@ -1,6 +1,7 @@
 'use no memo';
 import * as Clipboard from 'expo-clipboard';
 import { Check, Ellipsis, Maximize2, Minimize2, Pencil, X } from 'lucide-react-native';
+import { useContext } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { offlineItem, useOfflineOn } from '@/components/drive/FileMenu';
@@ -11,8 +12,8 @@ import { Press } from '@/components/Press';
 import { toast } from '@/components/Toast';
 import { type DFile, fullPath } from '@/lib/drive/api';
 import { canSave } from '@/lib/drive/offline';
-import { useTheme } from '@/theme';
-import { useWindowControlsInset } from '../../../modules/window-controls/src';
+import { PaneCtx, useControlsInset } from '@/lib/layout';
+import { HEADER_H, useTheme } from '@/theme';
 
 export type EditCtl = {
   editing: boolean;
@@ -27,19 +28,24 @@ export function ViewerHeader({
   onClose,
   edit,
   onFullscreen,
+  onExpand,
 }: {
   file: DFile;
   onClose: () => void;
   edit?: EditCtl;
   onFullscreen?: () => void;
+  // 右ペインの中：従来の全画面表示へ
+  onExpand?: () => void;
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   // iPadのウインドウ操作ボタンが出ているときは、その右隣に同じ行で並べる。
-  const wc = useWindowControlsInset();
-  const withControls = wc.left > 0;
+  const wc = useControlsInset();
+  const withControls = wc.active;
+  // 右ペインの中は、左のヘッダ（ScreenShell）と高さを揃える
+  const base = useContext(PaneCtx).embedded ? HEADER_H : 52;
   const top = withControls ? 0 : insets.top;
-  const rowH = withControls ? Math.max(52, wc.top) : 52 + top;
+  const rowH = withControls ? Math.max(base, wc.top) : base + top;
   const offOn = useOfflineOn(file.id);
 
   const copyPath = async () => {
@@ -72,6 +78,11 @@ export function ViewerHeader({
       <View style={styles.title}>
         <FileName name={file.name} style={{ color: t.ink, fontSize: 16, fontWeight: '700' }} />
       </View>
+      {!edit?.editing && onExpand ? (
+        <Press mode="dim" onPress={onExpand} style={styles.btn} accessibilityLabel="全画面で開く">
+          <Maximize2 size={19} color={t.ink} strokeWidth={2} />
+        </Press>
+      ) : null}
       {!edit?.editing && onFullscreen ? (
         <Press mode="dim" onPress={onFullscreen} style={styles.btn} accessibilityLabel="フルスクリーン">
           <Maximize2 size={19} color={t.ink} strokeWidth={2} />
