@@ -17,6 +17,8 @@ export const lightTheme = {
   blurTint: 'systemUltraThinMaterialLight' as const,
   pillOn: 'rgba(31,35,40,0.09)',
   tabGlassRgb: '255,255,255',
+  skel: '#eceef1',
+  freshBg: 'rgba(184,118,15,0.14)',
 };
 
 export const darkTheme = {
@@ -35,6 +37,8 @@ export const darkTheme = {
   blurTint: 'systemUltraThinMaterialDark' as const,
   pillOn: 'rgba(255,255,255,0.16)',
   tabGlassRgb: '16,17,20',
+  skel: '#141414',
+  freshBg: 'rgba(227,162,63,0.16)',
 };
 
 export type Theme = typeof lightTheme | typeof darkTheme;

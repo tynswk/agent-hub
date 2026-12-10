@@ -11,7 +11,7 @@ import { VideoView } from 'expo-video';
 import { useEffect, useState } from 'react';
 import { Linking, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { WebView } from 'react-native-webview';
-import { Loader } from '@/components/Loader';
+import { BodySkeleton } from '@/components/Skeleton';
 import { Press } from '@/components/Press';
 import { toast } from '@/components/Toast';
 import { type DFile, DriveError, authHeaders, contentUrl, downloadToCache, getVersion } from '@/lib/drive/api';
@@ -56,11 +56,7 @@ export function ImageBody({ file }: { file: DFile }) {
     };
   }, [file.id]);
   if (!headers && !localUri) {
-    return (
-      <View style={{ padding: 26, alignItems: 'flex-start' }}>
-        <Loader />
-      </View>
-    );
+    return <BodySkeleton />;
   }
   const source =
     process.env.EXPO_PUBLIC_DRIVE_MOCK === '1'
@@ -120,11 +116,7 @@ export function PdfBody({ file }: { file: DFile }) {
   }, [file]);
   if (Platform.OS === 'android') return <OpenInDrive file={file} />;
   if (!uri) {
-    return (
-      <View style={{ padding: 26, alignItems: 'flex-start' }}>
-        <Loader />
-      </View>
-    );
+    return <BodySkeleton />;
   }
   return (
     <WebView

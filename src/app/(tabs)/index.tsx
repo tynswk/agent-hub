@@ -10,6 +10,7 @@ import { LimitRing } from '@/components/LimitRing';
 import { Loader } from '@/components/Loader';
 import { Press } from '@/components/Press';
 import { ScreenShell } from '@/components/ScreenShell';
+import { Skeleton, SkeletonGate, SkeletonText } from '@/components/Skeleton';
 import { toast } from '@/components/Toast';
 import { ApiError, apiGet } from '@/lib/api';
 import {
@@ -82,6 +83,39 @@ function Row({ s, busy, onFolder }: { s: Session; busy: boolean; onFolder: (id: 
         )}
       </Press>
     </Animated.View>
+  );
+}
+
+// 行と同じ寸法の読み込み表示
+function RowSkeleton() {
+  const t = useTheme();
+  return (
+    <View style={[styles.srow, { borderBottomColor: t.glassBrd }]}>
+      <Skeleton width={8} height={8} radius={4} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <SkeletonText style={styles.ttl} chars={16} />
+        <View style={{ marginTop: 2 }}>
+          <SkeletonText style={styles.sub} chars={9} />
+        </View>
+      </View>
+      <SkeletonText style={styles.time} chars={4} />
+      <View style={styles.act}>
+        <Skeleton width={17} height={17} radius={8.5} />
+      </View>
+    </View>
+  );
+}
+
+export function SessionListSkeleton() {
+  return (
+    <SkeletonGate>
+      <View style={styles.secSkel}>
+        <SkeletonText style={styles.secText} chars={3} />
+      </View>
+      {Array.from({ length: 6 }, (_, i) => (
+        <RowSkeleton key={i} />
+      ))}
+    </SkeletonGate>
   );
 }
 
@@ -187,7 +221,13 @@ export default function SessionsScreen() {
           <Text style={[styles.limNm, { color: t.ink }]} numberOfLines={1}>
             {m.name}
           </Text>
-          <LimitRing value={lq.data?.[m.id]?.remain ?? null} size={22} stroke={3} font={9} />
+          {lq.isPending ? (
+            <SkeletonGate>
+              <Skeleton width={22} height={22} radius={11} />
+            </SkeletonGate>
+          ) : (
+            <LimitRing value={lq.data?.[m.id]?.remain ?? null} size={22} stroke={3} font={9} />
+          )}
           <Text style={[styles.limSub, { color: t.ink2 }]} numberOfLines={1}>
             {m.sub || ' '}
           </Text>
@@ -208,9 +248,17 @@ export default function SessionsScreen() {
             <Text style={[styles.limNm, { color: t.ink }]} numberOfLines={1}>
               {m.name}
             </Text>
-            <Text style={[styles.credit, { color: c && !creditLoading ? t.ink : t.ink2 }]} numberOfLines={1}>
-              {fmtCredit(c)}
-            </Text>
+            {cq.isPending ? (
+              <SkeletonGate>
+                <View style={styles.creditSkel}>
+                  <Skeleton width={40} height={14} />
+                </View>
+              </SkeletonGate>
+            ) : (
+              <Text style={[styles.credit, { color: c && !creditLoading ? t.ink : t.ink2 }]} numberOfLines={1}>
+                {fmtCredit(c)}
+              </Text>
+            )}
             <Text style={[styles.limSub, { color: t.ink2 }]} numberOfLines={1}>
               {' '}
             </Text>
@@ -247,9 +295,7 @@ export default function SessionsScreen() {
           q.isError ? (
             <Text style={[styles.empty, { color: t.ink2 }]}>読み込めませんでした（{(q.error as Error).message}）</Text>
           ) : q.isPending ? (
-            <View style={{ padding: 26, alignItems: 'flex-start' }}>
-              <Loader />
-            </View>
+            <SessionListSkeleton />
           ) : (
             <Text style={[styles.empty, { color: t.ink2 }]}>セッションがありません</Text>
           )
@@ -266,6 +312,9 @@ const styles = StyleSheet.create({
   lims: { flex: 1, flexDirection: 'row', gap: 18, marginRight: 8, alignSelf: 'stretch' },
   lim: { alignItems: 'center', justifyContent: 'center', gap: 1, minWidth: 44 },
   credit: { height: 22, lineHeight: 22, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  creditSkel: { height: 22, justifyContent: 'center' },
+  secSkel: { paddingHorizontal: 16, paddingTop: 18, paddingBottom: 4 },
+  secText: { fontSize: 12, letterSpacing: 0.6 },
   limNm: { fontSize: 9.5, fontWeight: '600', lineHeight: 11 },
   limSub: { fontSize: 8.5, lineHeight: 10 },
   srow: {

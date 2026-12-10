@@ -10,8 +10,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type OpenMenu, offlineItem, useFileMenu } from '@/components/drive/FileMenu';
 import { FileName, KindIcon } from '@/components/drive/parts';
 import { GlassMenu } from '@/components/GlassMenu';
-import { Loader } from '@/components/Loader';
 import { Press } from '@/components/Press';
+import { Skeleton, SkeletonGate, SkeletonText } from '@/components/Skeleton';
 import { type DFile, reg } from '@/lib/drive/api';
 import { startPoll } from '@/lib/drive/poll';
 import { ALL, checkRecent, driveUi, loadRecent, pinStore, recentStore, setScope } from '@/lib/drive/data';
@@ -99,6 +99,39 @@ export function FileRow({
     );
   }
   return body;
+}
+
+// 行と同じ寸法の読み込み表示（treeRows：ツリーの行＝パスなし）
+export function FileRowSkeleton({ indent = 0, tree }: { indent?: number; tree?: boolean }) {
+  return (
+    <View style={[styles.row, { paddingLeft: 18 + indent }]}>
+      <View style={styles.ico}>
+        <Skeleton width={20} height={20} radius={4} />
+      </View>
+      <View style={styles.label}>
+        <SkeletonText style={styles.name} chars={13} />
+        {tree ? null : (
+          <View style={{ marginTop: 1 }}>
+            <SkeletonText style={styles.path} chars={16} />
+          </View>
+        )}
+      </View>
+      <SkeletonText style={styles.time} chars={3} />
+    </View>
+  );
+}
+
+export function FileListSkeleton() {
+  return (
+    <SkeletonGate>
+      <View style={{ paddingHorizontal: 18, paddingTop: 14, paddingBottom: 4 }}>
+        <SkeletonText style={styles.groupText} chars={3} />
+      </View>
+      {Array.from({ length: 9 }, (_, i) => (
+        <FileRowSkeleton key={i} />
+      ))}
+    </SkeletonGate>
+  );
 }
 
 export function RecentList({ onOpen }: { onOpen: (f: DFile) => void }) {
@@ -209,9 +242,7 @@ export function RecentList({ onOpen }: { onOpen: (f: DFile) => void }) {
           rs.items && !rs.loading ? (
             <Text style={[styles.empty, { color: t.ink2 }]}>ファイルはありません</Text>
           ) : (
-            <View style={{ padding: 26, alignItems: 'flex-start' }}>
-              <Loader />
-            </View>
+            <FileListSkeleton />
           )
         }
         renderItem={({ item }) =>
@@ -286,6 +317,7 @@ const styles = StyleSheet.create({
   },
   scopeText: { fontSize: 14, fontWeight: '600', flexShrink: 1 },
   group: { fontSize: 12.5, fontWeight: '700', paddingHorizontal: 18, paddingTop: 14, paddingBottom: 4 },
+  groupText: { fontSize: 12.5, fontWeight: '700' },
   dim: { opacity: 0.4 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   prog: { position: 'absolute', bottom: 0, height: 2, borderRadius: 1 },

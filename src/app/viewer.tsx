@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ImageBody, MediaBody, OpenInDrive, PdfBody } from '@/components/drive/Bodies';
 import { DocViewer } from '@/components/drive/DocViewer';
 import { FullscreenExitButton, ViewerHeader } from '@/components/drive/ViewerHeader';
-import { Loader } from '@/components/Loader';
+import { BodySkeleton } from '@/components/Skeleton';
 import { toast } from '@/components/Toast';
 import { useDiscardGuard } from '@/lib/discard';
 import { type DFile, getMeta, reg } from '@/lib/drive/api';
@@ -68,8 +68,8 @@ export default function ViewerRoute() {
 
   if (!file) {
     return (
-      <View style={{ flex: 1, backgroundColor: t.paper, paddingTop: insets.top + 26, paddingHorizontal: 26, alignItems: 'flex-start' }}>
-        <Loader />
+      <View style={{ flex: 1, backgroundColor: t.paper, paddingTop: insets.top + 52 }}>
+        <BodySkeleton />
       </View>
     );
   }

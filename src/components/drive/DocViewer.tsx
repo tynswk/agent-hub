@@ -19,8 +19,8 @@ import { MdView, isRel } from '@/components/drive/MdView';
 import { MergeModal, type MergeAction, type MergeState } from '@/components/drive/MergeModal';
 import { RawText } from '@/components/drive/RawText';
 import { FullscreenExitButton, ViewerHeader } from '@/components/drive/ViewerHeader';
-import { Loader } from '@/components/Loader';
 import { PillSegment } from '@/components/PillSegment';
+import { BodySkeleton } from '@/components/Skeleton';
 import { toast } from '@/components/Toast';
 import { type DFile, DriveError, fetchText, findByPath, getVersion, parentDirs, saveText } from '@/lib/drive/api';
 import { putBodyText, readBodyText } from '@/lib/drive/cache';
@@ -301,11 +301,7 @@ export function DocViewer({ file, kind }: { file: DFile; kind: K }) {
       </KeyboardAvoidingView>
     );
   } else if (text == null) {
-    body = (
-      <View style={{ padding: 26, alignItems: 'flex-start' }}>
-        <Loader />
-      </View>
-    );
+    body = <BodySkeleton />;
   } else if (kind === 'md' && mode === 'view') {
     body = <MdView text={text} onRelLink={followLink} bottom={bottom} />;
   } else if (kind === 'html' && mode === 'view') {

@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FileName, kindIcon } from '@/components/drive/parts';
 import { previewKind } from '@/components/pc/fileContent';
 import { GlassMenu } from '@/components/GlassMenu';
-import { Loader } from '@/components/Loader';
+import { Skeleton, SkeletonGate, SkeletonText } from '@/components/Skeleton';
 import { Press } from '@/components/Press';
 import { toast } from '@/components/Toast';
 import { ApiError } from '@/lib/api';
@@ -67,7 +67,7 @@ function buildRows(
   if (rootError) {
     rows.push({ kind: 'error', key: 'roots:error', depth: 0, label: errorText(rootError), retry: retryRoots });
   } else if (!rootData) {
-    rows.push({ kind: 'loading', key: 'roots:load', depth: 0 });
+    for (let i = 0; i < 4; i++) rows.push({ kind: 'loading', key: 'roots:load' + i, depth: 0 });
   } else if (!rootData.length) {
     rows.push({ kind: 'empty', key: 'roots:empty', depth: 0, label: '開ける場所はありません' });
   }
@@ -137,7 +137,15 @@ export function PcTreeList() {
         <Text style={[row.kind === 'section' ? styles.section : styles.secondary, { color: t.ink2 }]}>{row.label}</Text>
       </View>
     );
-    if (row.kind === 'loading') return <View style={rowStyle}><Loader size={16} /></View>;
+    if (row.kind === 'loading') return (
+      <SkeletonGate>
+        <View style={rowStyle}>
+          <Skeleton width={16} height={16} radius={4} />
+          <Skeleton width={20} height={20} radius={4} />
+          <View style={styles.name}><SkeletonText style={{ fontSize: 16 }} chars={10} /></View>
+        </View>
+      </SkeletonGate>
+    );
     if (row.kind === 'error') return (
       <Press style={rowStyle} accessibilityRole="button" accessibilityLabel={row.label + '、再試行'} onPress={row.retry}>
         <Text style={[styles.secondary, { color: t.ink2, flexShrink: 1 }]}>{row.label}</Text>

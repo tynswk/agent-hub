@@ -3,8 +3,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronDown } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { OfflineList } from '@/components/drive/OfflineList';
-import { RecentList } from '@/components/drive/RecentList';
+import { FileListSkeleton, RecentList } from '@/components/drive/RecentList';
 import { PcTreeList } from '@/components/drive/PcTreeList';
 import { TreeList } from '@/components/drive/TreeList';
 import { GlassMenu } from '@/components/GlassMenu';
@@ -17,7 +18,7 @@ import { authStore, login } from '@/lib/drive/auth';
 import { driveLogout, driveUi, initDriveUi } from '@/lib/drive/data';
 import { openFile } from '@/lib/drive/open';
 import { fileLocation, pcTree } from '@/lib/pcTree';
-import { useTheme } from '@/theme';
+import { HEADER_H, useTheme } from '@/theme';
 
 function LoginView() {
   const t = useTheme();
@@ -48,6 +49,7 @@ function LoginView() {
 
 export default function DriveScreen() {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   const auth = authStore.useStore();
   const ui = driveUi.useStore();
   const params = useLocalSearchParams<{ id?: string; path?: string; pcRoot?: string; pcPath?: string }>();
@@ -113,7 +115,7 @@ export default function DriveScreen() {
         : place === 'pc' ? <PcTreeList />
         : place === 'offline' ? <OfflineList />
         : auth.status === 'out' ? <LoginView />
-        : auth.status === 'loading' ? <View style={styles.center}><Loader /></View>
+        : auth.status === 'loading' ? <View style={{ paddingTop: insets.top + HEADER_H + 8 }}><FileListSkeleton /></View>
         : ui.mode === 'recent' ? <RecentList onOpen={openFile} /> : <TreeList onOpen={openFile} />}
     </ScreenShell>
   );

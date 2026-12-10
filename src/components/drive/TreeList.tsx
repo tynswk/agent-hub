@@ -8,9 +8,9 @@ import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withTiming } from '
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFileMenu } from '@/components/drive/FileMenu';
 import { FileRow, useTick } from '@/components/drive/RecentList';
+import { Skeleton, SkeletonGate, SkeletonText } from '@/components/Skeleton';
 import { FileName } from '@/components/drive/parts';
 import { GlassMenu, type GlassMenuHandle } from '@/components/GlassMenu';
-import { Loader } from '@/components/Loader';
 import { Press } from '@/components/Press';
 import { type DFile, getRootId, reg } from '@/lib/drive/api';
 import { initTree, loadKids, pinStore, resolvePins, toggleDir, togglePin, treeStore } from '@/lib/drive/data';
@@ -31,7 +31,7 @@ type Node =
     }
   | { t: 'file'; key: string; f: DFile; depth: number }
   | { t: 'empty'; key: string; depth: number }
-  | { t: 'load'; key: string; depth: number };
+  | { t: 'load'; key: string; depth: number; rows: number };
 
 const INDENT = 18;
 
@@ -104,6 +104,21 @@ function DirRow({
   );
 }
 
+// フォルダ行と同じ寸法
+function LoadRow({ depth }: { depth: number }) {
+  return (
+    <SkeletonGate>
+      <View style={[styles.row, { paddingLeft: 12 + depth * INDENT }]}>
+        <View style={styles.chev} />
+        <Skeleton width={20} height={20} radius={4} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <SkeletonText style={styles.name} chars={12} />
+        </View>
+      </View>
+    </SkeletonGate>
+  );
+}
+
 export function TreeList({ onOpen }: { onOpen: (f: DFile) => void }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
@@ -127,7 +142,9 @@ export function TreeList({ onOpen }: { onOpen: (f: DFile) => void }) {
     const walk = (id: string, depth: number, base: string) => {
       const k = tree.kids[id];
       if (!k) {
-        out.push({ t: 'load', key: 'load-' + id + depth, depth });
+        // 最上段は一覧らしい行数で、フォルダの中は 1 行
+        const rows = depth === 0 && !base ? 6 : 1;
+        for (let i = 0; i < rows; i++) out.push({ t: 'load', key: 'load-' + id + depth + '-' + i, depth, rows });
         return;
       }
       for (const f of k.folders) {
@@ -175,6 +192,7 @@ export function TreeList({ onOpen }: { onOpen: (f: DFile) => void }) {
     }
     out.push({ t: 'sep', key: 'sep-drive', label: 'マイドライブ' });
     if (tree.rootId) walk(tree.rootId, 0, '');
+    else for (let i = 0; i < 6; i++) out.push({ t: 'load', key: 'load-root-' + i, depth: 0, rows: 6 });
     return out;
   }, [tree, pins]);
 
@@ -204,12 +222,7 @@ export function TreeList({ onOpen }: { onOpen: (f: DFile) => void }) {
             return (
               <FileRow f={n.f} tree indent={14 + n.depth * INDENT} onOpen={onOpen} onMenu={onFileMenu} />
             );
-          if (n.t === 'load')
-            return (
-              <View style={{ paddingLeft: 40 + n.depth * INDENT, paddingVertical: 10, alignItems: 'flex-start' }}>
-                <Loader size={16} />
-              </View>
-            );
+          if (n.t === 'load') return <LoadRow depth={n.depth} />;
           return (
             <Text style={[styles.emptyNode, { color: t.ink2, paddingLeft: 52 + n.depth * INDENT }]}>空のフォルダ</Text>
           );

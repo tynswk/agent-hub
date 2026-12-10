@@ -7,17 +7,18 @@ import { Platform, ScrollView, StyleSheet, Text, View, type TextStyle } from 're
 import Markdown, { Renderer } from 'react-native-marked';
 import { WebView } from 'react-native-webview';
 import { RawText } from '@/components/drive/RawText';
-import { Loader } from '@/components/Loader';
 import { Press } from '@/components/Press';
+import { BodySkeleton } from '@/components/Skeleton';
 import { getHubAuthHeaders } from '@/lib/hubAuth';
 import { MONO, useTheme } from '@/theme';
 import { previewKind, readPcText, temporaryFile, TEXT_LIMIT, TEXT_LIMIT_MESSAGE } from './fileContent';
 
 export function PreviewStatus({ message, retry }: { message?: string; retry?: () => void }) {
   const t = useTheme();
+  if (!message) return <View style={styles.flex}><BodySkeleton /></View>;
   return (
     <View style={styles.status}>
-      {message ? <Text style={{ color: t.ink2, textAlign: 'center' }}>{message}</Text> : <Loader />}
+      <Text style={{ color: t.ink2, textAlign: 'center' }}>{message}</Text>
       {retry ? <Press onPress={retry} style={styles.retry} accessibilityRole="button">
         <Text style={{ color: t.fresh }}>再試行</Text>
       </Press> : null}

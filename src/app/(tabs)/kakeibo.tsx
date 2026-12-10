@@ -9,6 +9,7 @@ import { CatBand, Calendar, DayBars, aggregate } from '@/components/KakeiboChart
 import { Loader } from '@/components/Loader';
 import { Press } from '@/components/Press';
 import { ScreenShell } from '@/components/ScreenShell';
+import { Skeleton, SkeletonGate, SkeletonText } from '@/components/Skeleton';
 import { SwipeRow } from '@/components/SwipeRow';
 import { toast } from '@/components/Toast';
 import { apiGet, apiPost } from '@/lib/api';
@@ -58,6 +59,98 @@ type Item =
   | { t: 'sec'; key: string; label: string }
   | { t: 'row'; key: string; e: Entry }
   | { t: 'empty'; key: string; text: string };
+
+// 月合計・グラフ・明細の読み込み表示（完成形と同じ寸法）
+const SKEL_BARS = [14, 30, 8, 22, 40, 12, 26, 6, 34, 18, 10, 28, 20, 36, 9, 24, 16, 32, 7, 21, 38, 13, 27, 11, 33, 19, 8, 29, 15, 23];
+const SKEL_CATS = [0.34, 0.26, 0.2, 0.12];
+
+function SummarySkeleton() {
+  return (
+    <SkeletonGate>
+      <View style={styles.sumbar}>
+        <SkeletonText style={styles.tot} chars={7} />
+        <View style={{ alignItems: 'flex-end', gap: 2 }}>
+          <SkeletonText style={styles.bd} chars={9} />
+          <SkeletonText style={styles.bd} chars={9} />
+        </View>
+      </View>
+    </SkeletonGate>
+  );
+}
+
+export function ChartsSkeleton({ ym }: { ym: string }) {
+  const t = useTheme();
+  const [vy, vm] = ym.split('-').map(Number);
+  const days = new Date(vy, vm, 0).getDate();
+  const first = new Date(vy, vm - 1, 1).getDay();
+  const weeks = Math.ceil((first + days) / 7);
+  return (
+    <SkeletonGate>
+      <View style={styles.barsSkel}>
+        {Array.from({ length: days }, (_, i) => (
+          <View key={i} style={styles.barColSkel}>
+            <Skeleton width="70%" height={SKEL_BARS[i % SKEL_BARS.length]} radius={3} style={{ maxWidth: 16 }} />
+            <View style={{ height: 3 + 10 }} />
+          </View>
+        ))}
+      </View>
+      <View style={{ height: 10 }} />
+      <Skeleton height={16} radius={8} style={{ marginHorizontal: 16, marginTop: 4, marginBottom: 8 }} />
+      {SKEL_CATS.map((w, i) => (
+        <View key={i} style={styles.catSkel}>
+          <Skeleton width={10} height={10} radius={3} />
+          <SkeletonText style={styles.catText} chars={Math.round(4 + w * 10)} />
+        </View>
+      ))}
+      <View style={styles.calSkel}>
+        <View style={{ flexDirection: 'row', gap: 3 }}>
+          {['日', '月', '火', '水', '木', '金', '土'].map((w) => (
+            <Text key={w} style={[styles.calHSkel, { color: t.ink2 }]}>
+              {w}
+            </Text>
+          ))}
+        </View>
+        {Array.from({ length: weeks }, (_, r) => (
+          <View key={r} style={{ flexDirection: 'row', gap: 3 }}>
+            {Array.from({ length: 7 }, (_, c) => (
+              <View key={c} style={styles.calCellSkel}>
+                {(r === 0 && c < first) || r * 7 + c - first >= days ? null : <Skeleton height={62} radius={10} />}
+              </View>
+            ))}
+          </View>
+        ))}
+      </View>
+    </SkeletonGate>
+  );
+}
+
+function EntryRowSkeleton() {
+  const t = useTheme();
+  return (
+    <View style={[styles.srow, { borderBottomColor: t.glassBrd }]}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <SkeletonText style={styles.ttl} chars={13} />
+        <View style={{ marginTop: 2 }}>
+          <SkeletonText style={styles.sub} chars={10} />
+        </View>
+      </View>
+      <SkeletonText style={styles.amt} chars={5} />
+    </View>
+  );
+}
+
+export function EntriesSkeleton() {
+  return (
+    <SkeletonGate>
+      <View style={styles.secSkel}>
+        <SkeletonText style={styles.secText} chars={3} />
+      </View>
+      {Array.from({ length: 7 }, (_, i) => (
+        <EntryRowSkeleton key={i} />
+      ))}
+    </SkeletonGate>
+  );
+}
 
 async function deleteEntry(id: string) {
   removeEntryFromCache(id);
@@ -194,15 +287,19 @@ export default function KakeiboScreen() {
         headH.current = e.nativeEvent.layout.height;
       }}
     >
-      <View style={styles.sumbar}>
-        <Text style={[styles.tot, { color: t.ink }]}>{data ? signed(data.total) : '—'}</Text>
-        {data ? (
-          <View>
-            <Text style={[styles.bd, { color: t.ink2 }]}>支出 −{fmt(data.expense)}</Text>
-            <Text style={[styles.bd, { color: t.ink2 }]}>収入 +{fmt(data.income)}</Text>
-          </View>
-        ) : null}
-      </View>
+      {!data && entriesQ.isPending ? (
+        <SummarySkeleton />
+      ) : (
+        <View style={styles.sumbar}>
+          <Text style={[styles.tot, { color: t.ink }]}>{data ? signed(data.total) : '—'}</Text>
+          {data ? (
+            <View>
+              <Text style={[styles.bd, { color: t.ink2 }]}>支出 −{fmt(data.expense)}</Text>
+              <Text style={[styles.bd, { color: t.ink2 }]}>収入 +{fmt(data.income)}</Text>
+            </View>
+          ) : null}
+        </View>
+      )}
       <View style={styles.actrow}>
         <Press
           style={abtn}
@@ -335,6 +432,8 @@ export default function KakeiboScreen() {
           <CatBand byCat={byCat} />
           <Calendar ym={month} byDay={byDay} selectedDay={day} onPick={pickDay} />
         </>
+      ) : entriesQ.isPending ? (
+        <ChartsSkeleton ym={month} />
       ) : null}
       {day ? (
         <View style={styles.dayFilter}>
@@ -367,9 +466,7 @@ export default function KakeiboScreen() {
               読み込めませんでした（{(entriesQ.error as Error).message}）
             </Text>
           ) : (
-            <View style={{ padding: 26, alignItems: 'flex-start' }}>
-              <Loader />
-            </View>
+            <EntriesSkeleton />
           )
         }
         contentContainerStyle={{
@@ -489,6 +586,15 @@ const styles = StyleSheet.create({
     paddingVertical: 1,
     fontSize: 11,
   },
+  barsSkel: { flexDirection: 'row', alignItems: 'flex-end', gap: 2, paddingHorizontal: 16, paddingTop: 14, height: 90 },
+  barColSkel: { flex: 1, minWidth: 0, height: '100%', alignItems: 'center', justifyContent: 'flex-end' },
+  catSkel: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 16, paddingVertical: 5 },
+  catText: { fontSize: 12.5 },
+  calSkel: { paddingHorizontal: 12, paddingTop: 8, gap: 3 },
+  calHSkel: { flex: 1, textAlign: 'center', fontSize: 10.5, paddingVertical: 2 },
+  calCellSkel: { flex: 1, flexBasis: 0, minWidth: 0, height: 62 },
+  secSkel: { paddingHorizontal: 16, paddingTop: 18, paddingBottom: 4 },
+  secText: { fontSize: 12, letterSpacing: 0.6 },
   sec: {
     paddingHorizontal: 16,
     paddingTop: 18,
