@@ -4,7 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { useFocusEffect } from 'expo-router';
 import { Check, Copy, KeyRound, LogOut, ShieldAlert, Trash2, X } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
-import { Modal, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppState, Modal, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Loader } from '@/components/Loader';
 import { Press } from '@/components/Press';
 import { toast } from '@/components/Toast';
@@ -397,8 +397,17 @@ export function ElevatedApprovalBar() {
   useFocusEffect(
     useCallback(() => {
       setFocused(true);
-      return () => setFocused(false);
-    }, []),
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+      const sub = AppState.addEventListener('change', (st) => {
+        if (st === 'active') {
+          void queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+        }
+      });
+      return () => {
+        setFocused(false);
+        sub.remove();
+      };
+    }, [queryClient]),
   );
 
   const q = useQuery({
