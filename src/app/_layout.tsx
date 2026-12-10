@@ -6,10 +6,12 @@ import { Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ErrorScreen } from '@/components/ErrorScreen';
+import { HubAuthGate } from '@/components/HubAuthGate';
 import { ToastHost } from '@/components/Toast';
 import { initAuth } from '@/lib/drive/auth';
 import { initOffline } from '@/lib/drive/offline';
 import { MediaHost } from '@/lib/drive/media';
+import { initHubAuth } from '@/lib/hubAuth';
 import { initLocal } from '@/lib/local';
 import { startOtaWatcher } from '@/lib/ota';
 import { queryClient } from '@/lib/queryClient';
@@ -45,6 +47,7 @@ export default function RootLayout() {
   }, []);
 
   useEffect(() => {
+    void initHubAuth();
     void initLocal();
     void initAuth();
     initOffline();
@@ -58,6 +61,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <StatusBar style={t.dark ? 'light' : 'dark'} />
+          <HubAuthGate>
           <Stack
             screenOptions={{
               headerShown: false,
@@ -123,6 +127,7 @@ export default function RootLayout() {
             />
           </Stack>
           <MediaHost />
+          </HubAuthGate>
           <ToastHost />
         </QueryClientProvider>
       </SafeAreaProvider>

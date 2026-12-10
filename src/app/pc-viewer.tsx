@@ -26,7 +26,7 @@ function FileViewer({ root, path, name, size, t }: Params) {
   const fileName = path?.split(/[\\/]/).pop() || name || 'ファイル';
   const length = size && Number.isFinite(Number(size)) ? Number(size) : undefined;
   const modified = Number(t);
-  const url = root && path && API_BASE
+  const url = root && path && (Platform.OS === 'web' || API_BASE)
     ? `${API_BASE}/api/files/content?root=${encodeURIComponent(root)}&path=${encodeURIComponent(path)}`
     : '';
   const top = insets.top + (Platform.OS === 'ios' && Platform.isPad ? 48 : 0);

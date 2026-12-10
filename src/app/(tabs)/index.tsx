@@ -5,6 +5,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { AppState, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import Animated, { LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ElevatedApprovalBar, ElevatedSecretButton } from '@/components/ElevatedApprovalBar';
 import { LimitRing } from '@/components/LimitRing';
 import { Loader } from '@/components/Loader';
 import { Press } from '@/components/Press';
@@ -156,16 +157,19 @@ export default function SessionsScreen() {
   };
 
   const top = insets.top + HEADER_H;
-  const plus = (
-    <Press
-      mode="dim"
-      disabled={!!starting}
-      onPress={() => router.push('/session-new')}
-      style={[styles.plus, { borderColor: t.glassBrd, backgroundColor: t.field, opacity: starting ? 0.5 : 1 }]}
-      accessibilityLabel="新規セッション"
-    >
-      <Plus size={21} color={t.ink} />
-    </Press>
+  const rightActions = (
+    <View style={styles.rightRow}>
+      <ElevatedSecretButton />
+      <Press
+        mode="dim"
+        disabled={!!starting}
+        onPress={() => router.push('/session-new')}
+        style={[styles.plus, { borderColor: t.glassBrd, backgroundColor: t.field, opacity: starting ? 0.5 : 1 }]}
+        accessibilityLabel="新規セッション"
+      >
+        <Plus size={21} color={t.ink} />
+      </Press>
+    </View>
   );
 
   const limits = (
@@ -217,7 +221,7 @@ export default function SessionsScreen() {
   );
 
   return (
-    <ScreenShell title={limits} right={plus}>
+    <ScreenShell title={limits} right={rightActions}>
       <Animated.ScrollView
         contentContainerStyle={{ paddingTop: top, paddingBottom: BAR_H + insets.bottom + 48 }}
         refreshControl={
@@ -229,6 +233,7 @@ export default function SessionsScreen() {
           />
         }
       >
+        <ElevatedApprovalBar />
         {items.map((it) =>
           it.t === 'sec' ? (
             <Animated.Text key={it.key} layout={SLIDE} style={[styles.sec, { color: t.ink2 }]}>
@@ -256,6 +261,7 @@ export default function SessionsScreen() {
 }
 
 const styles = StyleSheet.create({
+  rightRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   plus: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   lims: { flex: 1, flexDirection: 'row', gap: 18, marginRight: 8, alignSelf: 'stretch' },
   lim: { alignItems: 'center', justifyContent: 'center', gap: 1, minWidth: 44 },

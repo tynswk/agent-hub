@@ -1,5 +1,6 @@
 // pwa_api への通信。書き込み系は EXPO_PUBLIC_MOCK_WRITES=1 のときネットワークに出さず、ローカルで成功応答を返す。
 import * as FileSystem from 'expo-file-system/legacy';
+import { getHubAuthHeaders, notifyHubUnauthorized } from '@/lib/hubAuth';
 import { sendReceiptFile } from '@/lib/receiptUpload';
 
 export const API_BASE = (process.env.EXPO_PUBLIC_API_BASE ?? '').replace(/\/$/, '');
@@ -20,6 +21,7 @@ async function parse<T>(r: Response): Promise<T> {
     // 応答が JSON でない
   }
   if (!r.ok) {
+    if (r.status === 401) notifyHubUnauthorized();
     const m = (d as { message?: string } | null)?.message;
     throw new ApiError(m || `HTTP ${r.status}`, r.status);
   }
@@ -34,7 +36,10 @@ export async function apiGet<T>(path: string): Promise<T> {
     await m.sleep(200);
     return { ok: true, id: mockJob[1], status } as T;
   }
-  const r = await fetch(API_BASE + path);
+  const r = await fetch(API_BASE + path, {
+    headers: getHubAuthHeaders(),
+    credentials: 'same-origin',
+  });
   const d = await parse<T>(r);
   if (process.env.EXPO_PUBLIC_MOCK_WRITES === '1') {
     const m = require('@/lib/apiMock') as typeof import('@/lib/apiMock');
@@ -59,7 +64,8 @@ export async function apiSend<T>(method: 'POST' | 'PUT' | 'DELETE', path: string
   }
   const r = await fetch(API_BASE + path, {
     method,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...getHubAuthHeaders() },
+    credentials: 'same-origin',
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   return parse<T>(r);
@@ -90,6 +96,7 @@ export async function uploadReceipt(
     // JSON でない
   }
   if (res.status < 200 || res.status >= 300) {
+    if (res.status === 401) notifyHubUnauthorized();
     throw new ApiError(d.message || `HTTP ${res.status}`, res.status);
   }
   return { ok: !!d.ok, job_id: d.job_id, message: d.message };
@@ -122,6 +129,7 @@ export async function startSession(
     uploadType: FileSystem.FileSystemUploadType.MULTIPART,
     fieldName: 'file',
     mimeType: file.mime,
+    headers: getHubAuthHeaders(),
     parameters: { ...req },
   });
   let d: { ok?: boolean; message?: string } = {};
@@ -131,6 +139,7 @@ export async function startSession(
     // JSON でない
   }
   if (res.status < 200 || res.status >= 300) {
+    if (res.status === 401) notifyHubUnauthorized();
     throw new ApiError(d.message || `HTTP ${res.status}`, res.status);
   }
   return d;

@@ -2,6 +2,7 @@ import { randomUUID } from 'expo-crypto';
 import { Directory, File, Paths } from 'expo-file-system';
 import { fetch } from 'expo/fetch';
 import { kindOf } from '@/lib/drive/util';
+import { getHubAuthHeaders, notifyHubUnauthorized } from '@/lib/hubAuth';
 
 export const TEXT_LIMIT = 1024 * 1024;
 export const TEXT_LIMIT_MESSAGE = '1 MBを超えるテキストはプレビューできません';
@@ -35,7 +36,10 @@ export async function temporaryFile(url: string, name: string, signal: AbortSign
   directory.create();
   const dispose = () => { if (directory.exists) directory.delete(); };
   try {
-    const file = await File.downloadFileAsync(url, new File(directory, cacheName(name)), { signal });
+    const file = await File.downloadFileAsync(url, new File(directory, cacheName(name)), {
+      signal,
+      headers: getHubAuthHeaders(),
+    });
     return { file, dispose };
   } catch (e) {
     dispose();
@@ -45,8 +49,13 @@ export async function temporaryFile(url: string, name: string, signal: AbortSign
 
 export async function readPcText(url: string, signal: AbortSignal) {
   // 一覧取得後の書き換えもあるため、Range と実際に受け取ったバイト数の両方を確認する。
-  const response = await fetch(url, { headers: { Range: `bytes=0-${TEXT_LIMIT}` }, signal });
+  const response = await fetch(url, {
+    headers: { Range: `bytes=0-${TEXT_LIMIT}`, ...getHubAuthHeaders() },
+    credentials: 'same-origin',
+    signal,
+  });
   if (response.status === 416 && response.headers.get('content-range') === 'bytes */0') return '';
+  if (response.status === 401) notifyHubUnauthorized();
   if (!response.ok) throw new Error(`ファイルを読み込めませんでした（HTTP ${response.status}）`);
   const total = response.headers.get('content-range')?.split('/')[1];
   if (Number(total) > TEXT_LIMIT || Number(response.headers.get('content-length')) > TEXT_LIMIT) {

@@ -1,5 +1,6 @@
 // レシート画像の送信（ネイティブ）：iOS のバックグラウンドセッションで送り、アプリを閉じても OS が送信を続ける。
 import * as FileSystem from 'expo-file-system/legacy';
+import { getHubAuthHeaders } from '@/lib/hubAuth';
 
 export type UploadResult = { status: number; body: string };
 
@@ -18,6 +19,7 @@ export async function sendReceiptFile(
       sessionType: FileSystem.FileSystemSessionType.BACKGROUND,
       fieldName: 'file',
       mimeType: 'image/jpeg',
+      headers: getHubAuthHeaders(),
       parameters: { job_key: jobKey },
     },
     (p) => {

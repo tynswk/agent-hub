@@ -9,6 +9,7 @@ import { WebView } from 'react-native-webview';
 import { RawText } from '@/components/drive/RawText';
 import { Loader } from '@/components/Loader';
 import { Press } from '@/components/Press';
+import { getHubAuthHeaders } from '@/lib/hubAuth';
 import { MONO, useTheme } from '@/theme';
 import { previewKind, readPcText, temporaryFile, TEXT_LIMIT, TEXT_LIMIT_MESSAGE } from './fileContent';
 
@@ -100,14 +101,25 @@ function ImagePreview({ url, name, retry }: { url: string; name: string; retry: 
   if (error) return <PreviewStatus message="画像を開けませんでした" retry={retry} />;
   return <ScrollView style={styles.flex} maximumZoomScale={6} minimumZoomScale={1} centerContent
     onLayout={({ nativeEvent: { layout } }) => setBox({ width: layout.width, height: layout.height })}>
-    <Image source={{ uri: url }} cachePolicy="none" accessibilityLabel={name}
-      contentFit="contain" style={box} onError={() => setError(true)} />
+    <Image
+      source={Platform.OS === 'web' ? { uri: url } : { uri: url, headers: getHubAuthHeaders() }}
+      cachePolicy="none"
+      accessibilityLabel={name}
+      contentFit="contain"
+      style={box}
+      onError={() => setError(true)}
+    />
   </ScrollView>;
 }
 
 function MediaPreview({ url, retry }: { url: string; retry: () => void }) {
   // ネイティブプレーヤーが再生位置に応じてHostへRangeを要求する。
-  const player = useVideoPlayer({ uri: url, contentType: 'progressive' });
+  const headers = useMemo(() => (Platform.OS === 'web' ? undefined : getHubAuthHeaders()), [url]);
+  const player = useVideoPlayer(
+    headers && Object.keys(headers).length > 0
+      ? { uri: url, contentType: 'progressive', headers }
+      : { uri: url, contentType: 'progressive' },
+  );
   const { status } = useEvent(player, 'statusChange', { status: player.status });
   if (status === 'error') return <PreviewStatus message="このファイルを再生できませんでした" retry={retry} />;
   return <VideoView player={player} nativeControls contentFit="contain" style={styles.flex} />;
