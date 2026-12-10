@@ -64,7 +64,7 @@ export function ImageBody({ file }: { file: DFile }) {
   }
   const source =
     process.env.EXPO_PUBLIC_DRIVE_MOCK === '1'
-      ? (require('../../../assets/bg.jpg') as number)
+      ? (require('../../../assets/icon.png') as number)
       : localUri
         ? { uri: localUri }
         : { uri: contentUrl(file.id), headers: headers ?? undefined };

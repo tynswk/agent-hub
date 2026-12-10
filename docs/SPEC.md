@@ -107,7 +107,7 @@ PCのファイルは読み取り専用。iOSではPDF・画像・Markdown・コ�
 - **メニュー（`GlassMenu`）**：iOS では `@expo/ui/swift-ui` の `Host` + `Menu` をボタン矩形に重ね、画面を覆わない iOS 標準の UIMenu を出す。単一選択（`selectedKey` 指定時）は `Toggle` を使ってチェックマーク列を左端に揃え、選択中項目だけテキストが右にズレないようにする。Drive ツリーのフォルダ行は `onPrimaryAction` 付き `Menu` にして「タップ＝開閉／長押し＝UIMenu（ピン留め）」に統一した。
 - **下から出るシート（`SheetSurface` / `SheetHeader`）**：iOS `formSheet` は `contentStyle: transparent` ＋ `BlurView` のすりガラス調にする。`formSheet` の `ScrollView` がヘッダに被るのを防ぐため、`SheetHeader` を上端に絶対固定し、各シートの `ScrollView` に `contentInsetAdjustmentBehavior="never"` と `paddingTop: headerH` を付ける。
 - **ピル・角丸・背景**：
-  - `<Background />` は `ScreenShell` の内側に置き、iOS `<Tabs>` のデフォルト白背景に覆われないようにする。
+  - 壁紙は廃止（2026-12-11）。背景は `t.paper`（ダークで #000）一色。`ScreenShell` が `t.paper` を敷き、iOS `<Tabs>` のデフォルト白背景に覆われないようにする。ヘッダ・ピルバー・ミニプレーヤーのすりガラス（BlurView）は残す。
   - `PillTabBar` / `PillSegment` は `borderWidth: 1` の 2px を引いた内側寸法でピルを計算し、`borderCurve: 'circular'` で半円カプセルにする。タップとドラッグは RNGH v3 の `useCompetingGestures(pan, tap)`（`onDeactivate`）で両立させる。
   - タブバーのベース背景は検索バーと同じ `t.field` ＋軽めの `BlurView`（`intensity: 40`）。カード・入力欄は `borderCurve: 'continuous'`、`borderRadius: 999` は使わない。
 - **家計簿の月ナビ**：`[今月]` ボタンは `<` の左側に置き、年月ラベルを固定幅（`98`＋`tabular-nums`）にして、どの月に切り替えても `<`・`>`・`[今月]` の位置が動かないようにする。日別バーの横軸ラベルは `numberOfLines={1}` + 固定幅で 2 桁の折り返しを防ぐ。

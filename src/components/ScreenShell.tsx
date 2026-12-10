@@ -2,7 +2,6 @@ import { BlurView } from 'expo-blur';
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Background } from '@/components/Background';
 import { HEADER_H, useTheme } from '@/theme';
 import { useWindowControlsInset } from '../../modules/window-controls/src';
 
@@ -23,7 +22,6 @@ export function ScreenShell({
   const shiftY = withControls && wc.top > 0 ? wc.top / 2 - (insets.top + HEADER_H / 2) : 0;
   return (
     <View style={[styles.flex, { backgroundColor: t.paper }]}>
-      <Background />
       <View style={styles.flex}>{children}</View>
       <View
         style={[

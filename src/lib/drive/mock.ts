@@ -183,7 +183,7 @@ setTimeout(() => {
 export const mockAssets = {
   video: () => require('../../../assets/mock/sample.mp4') as number,
   audio: () => require('../../../assets/mock/sample.mp4') as number,
-  image: () => require('../../../assets/bg.jpg') as number,
+  image: () => require('../../../assets/icon.png') as number,
 };
 export const mockPdf = PDF;
 export const mockAssetKind = (id: string) => files.get(id)?.asset;

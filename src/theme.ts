@@ -48,11 +48,6 @@ export function useTheme(): Theme & { dark: boolean } {
 export const TAB_GLASS_ALPHA = 0.56;
 export const TAB_BLUR_INTENSITY = 70;
 
-// 背景画像（PWA と同じ）
-export const BG_OPACITY = 0.53;
-export const BG_BLUR = 4;
-export const BG_PAPER_OVERLAY = 0.48;
-
 export const BAR_H = 58;
 export const HEADER_H = 54;
 
