@@ -111,3 +111,10 @@ PCのファイルは読み取り専用。iOSではPDF・画像・Markdown・コ�
   - `PillTabBar` / `PillSegment` は `borderWidth: 1` の 2px を引いた内側寸法でピルを計算し、`borderCurve: 'circular'` で半円カプセルにする。タップとドラッグは RNGH v3 の `useCompetingGestures(pan, tap)`（`onDeactivate`）で両立させる。
   - タブバーのベース背景は検索バーと同じ `t.field` ＋軽めの `BlurView`（`intensity: 40`）。カード・入力欄は `borderCurve: 'continuous'`、`borderRadius: 999` は使わない。
 - **家計簿の月ナビ**：`[今月]` ボタンは `<` の左側に置き、年月ラベルを固定幅（`98`＋`tabular-nums`）にして、どの月に切り替えても `<`・`>`・`[今月]` の位置が動かないようにする。日別バーの横軸ラベルは `numberOfLines={1}` + 固定幅で 2 桁の折り返しを防ぐ。
+
+## iPadOS 26 のウインドウ操作ボタン
+
+- `plugins/withUnifiedWindowControls.js` が生成された `SceneDelegate.swift` に `preferredWindowingControlStyle(for:)`（`.unified`）を差し込む。
+- `modules/window-controls`（ローカル Expo モジュール）が信号機の占める左幅 `left` と領域の下端 `top` を測り、`useWindowControlsInset()` で JS に渡す。信号機が無い環境は 0。
+- ヘッダ（`ScreenShell`・`ViewerHeader`・`pc-viewer`）は `left > 0` のとき左パディングに足し、縦中心を信号機に合わせる。
+- ネイティブ依存が増えたので `runtimeVersion` は "2"。

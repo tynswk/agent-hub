@@ -18,6 +18,7 @@
     },
     "plugins": [
       "expo-router",
+      "./plugins/withUnifiedWindowControls",
       [
         "expo-splash-screen",
         {

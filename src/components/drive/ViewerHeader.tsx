@@ -1,7 +1,7 @@
 'use no memo';
 import * as Clipboard from 'expo-clipboard';
 import { Check, Ellipsis, Maximize2, Minimize2, Pencil, X } from 'lucide-react-native';
-import { Linking, Platform, StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { offlineItem, useOfflineOn } from '@/components/drive/FileMenu';
 import { FileName } from '@/components/drive/parts';
@@ -12,6 +12,7 @@ import { toast } from '@/components/Toast';
 import { type DFile, fullPath } from '@/lib/drive/api';
 import { canSave } from '@/lib/drive/offline';
 import { useTheme } from '@/theme';
+import { useWindowControlsInset } from '../../../modules/window-controls/src';
 
 export type EditCtl = {
   editing: boolean;
@@ -34,8 +35,11 @@ export function ViewerHeader({
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  // iPadのウインドウ操作ボタンが降りてくる領域を、ヘッダの上に確保する。
-  const top = insets.top + (Platform.OS === 'ios' && Platform.isPad ? 48 : 0);
+  // iPadのウインドウ操作ボタンが出ているときは、その右隣に同じ行で並べる。
+  const wc = useWindowControlsInset();
+  const withControls = wc.left > 0;
+  const top = withControls ? 0 : insets.top;
+  const rowH = withControls ? Math.max(52, wc.top) : 52 + top;
   const offOn = useOfflineOn(file.id);
 
   const copyPath = async () => {
@@ -57,7 +61,11 @@ export function ViewerHeader({
   };
 
   return (
-    <View style={[styles.row, { borderBottomColor: t.line, paddingTop: top, height: 52 + top }]}>
+    <View style={[
+        styles.row,
+        { borderBottomColor: t.line, paddingTop: top, height: rowH },
+        withControls && { paddingLeft: wc.left + 8 },
+      ]}>
       <Press mode="dim" onPress={onClose} style={styles.btn} accessibilityLabel="閉じる">
         <X size={21} color={t.ink} strokeWidth={2} />
       </Press>

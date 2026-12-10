@@ -12,12 +12,15 @@ import { Press } from '@/components/Press';
 import { API_BASE } from '@/lib/api';
 import { ago, fmtSize } from '@/lib/drive/util';
 import { useTheme } from '@/theme';
+import { useWindowControlsInset } from '../../modules/window-controls/src';
 
 type Params = { root?: string; path?: string; name?: string; size?: string; t?: string };
 
 function FileViewer({ root, path, name, size, t }: Params) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const wc = useWindowControlsInset();
+  const withControls = wc.left > 0;
   const [attempt, setAttempt] = useState(0);
   const [sharing, setSharing] = useState(false);
   const shareRequest = useRef<AbortController | null>(null);
@@ -29,7 +32,8 @@ function FileViewer({ root, path, name, size, t }: Params) {
   const url = root && path && (Platform.OS === 'web' || API_BASE)
     ? `${API_BASE}/api/files/content?root=${encodeURIComponent(root)}&path=${encodeURIComponent(path)}`
     : '';
-  const top = insets.top + (Platform.OS === 'ios' && Platform.isPad ? 48 : 0);
+  const top = withControls ? 0 : insets.top;
+  const headerH = withControls ? Math.max(52, wc.top) : 52 + top;
   const metadata = [modified > 0 ? ago(modified) + 'に更新' : '', fmtSize(length)].filter(Boolean).join(' ・ ');
 
   async function share() {
@@ -58,7 +62,8 @@ function FileViewer({ root, path, name, size, t }: Params) {
   }
 
   return <View style={[styles.flex, { backgroundColor: theme.paper, paddingBottom: insets.bottom }]}>
-    <View style={[styles.header, { paddingTop: top, minHeight: 52 + top, borderBottomColor: theme.line }]}>
+    <View style={[styles.header, { paddingTop: top, minHeight: headerH, borderBottomColor: theme.line },
+      withControls && { paddingLeft: wc.left + 8 }]}>
       <Press mode="dim" onPress={() => router.canGoBack() ? router.back() : router.replace('/drive')}
         style={styles.button} accessibilityRole="button" accessibilityLabel="閉じる">
         <X size={21} color={theme.ink} />

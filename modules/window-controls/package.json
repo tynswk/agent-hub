@@ -1,0 +1,7 @@
+{
+  "name": "window-controls",
+  "version": "1.0.0",
+  "description": "iPadOS 26 のウインドウ操作ボタンが占める領域を JS へ渡す",
+  "main": "src/index.ts",
+  "license": "MIT"
+}

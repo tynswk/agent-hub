@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Background } from '@/components/Background';
 import { HEADER_H, useTheme } from '@/theme';
+import { useWindowControlsInset } from '../../modules/window-controls/src';
 
 export function ScreenShell({
   title,
@@ -16,6 +17,10 @@ export function ScreenShell({
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const wc = useWindowControlsInset();
+  // 信号機が出ているときは、その右隣・縦中心に揃える
+  const withControls = wc.left > 0;
+  const shiftY = withControls && wc.top > 0 ? wc.top / 2 - (insets.top + HEADER_H / 2) : 0;
   return (
     <View style={[styles.flex, { backgroundColor: t.paper }]}>
       <Background />
@@ -28,7 +33,13 @@ export function ScreenShell({
       >
         <BlurView intensity={60} tint={t.blurTint} style={StyleSheet.absoluteFill} />
         <View style={[StyleSheet.absoluteFill, { backgroundColor: t.glass2 }]} />
-        <View style={[styles.titleRow, { paddingTop: insets.top }]}>
+        <View
+          style={[
+            styles.titleRow,
+            { paddingTop: insets.top, transform: [{ translateY: shiftY }] },
+            withControls && { paddingLeft: wc.left + 8 },
+          ]}
+        >
           {typeof title === 'string' ? <Text style={[styles.title, { color: t.ink }]}>{title}</Text> : title}
           {right}
         </View>
