@@ -21,9 +21,9 @@ export function ScreenShell({
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const colEdge = column ? Math.max(0, (width - COLUMN_MAX) / 2) : 0;
-  // 信号機が出ているときは、その右隣・縦中心に揃える（この列の左辺が信号機に重なるときだけ）
+  // 信号機が出ているときは、その右隣に並べる（この列の左辺が信号機に重なるときだけ）。
+  // 縦は safe area 上端＋ヘッダ行の中心が信号機の中心と一致するので、ずらさない
   const wc = useControlsInset(colEdge);
-  const shiftY = wc.active && wc.top > 0 ? wc.top / 2 - (insets.top + HEADER_H / 2) : 0;
   return (
     <View style={[styles.flex, { backgroundColor: t.paper }, column && styles.column]}>
       <View style={styles.flex}>{children}</View>
@@ -38,7 +38,7 @@ export function ScreenShell({
         <View
           style={[
             styles.titleRow,
-            { paddingTop: insets.top, transform: [{ translateY: shiftY }] },
+            { paddingTop: insets.top },
             wc.active && { paddingLeft: wc.left + 8 },
           ]}
         >

@@ -174,8 +174,9 @@ function SessionSide() {
 export default function SessionsScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const wide = useLayoutClass() === 'wide';
+  const wide = useLayoutClass() !== 'compact';
   const { width } = useWindowDimensions();
+  const sideW = width >= 1000 ? 360 : 280;
   const quiet = useRecentlyResized();
   const q = useSessions();
   const lq = useLimits();
@@ -365,8 +366,8 @@ export default function SessionsScreen() {
             {list}
           </ScreenShell>
         </View>
-        <PaneCtx.Provider value={{ left: Math.max(0, width - SIDE_W), embedded: false }}>
-          <View style={[styles.side, { borderLeftColor: t.line }]}>
+        <PaneCtx.Provider value={{ left: Math.max(0, width - sideW), embedded: false }}>
+          <View style={[styles.side, { width: sideW, borderLeftColor: t.line }]}>
             <SessionSide />
           </View>
         </PaneCtx.Provider>
@@ -380,12 +381,10 @@ export default function SessionsScreen() {
   );
 }
 
-const SIDE_W = 360;
-
 const styles = StyleSheet.create({
   split: { flex: 1, flexDirection: 'row' },
   main: { flex: 1, minWidth: 0 },
-  side: { width: SIDE_W, borderLeftWidth: StyleSheet.hairlineWidth },
+  side: { borderLeftWidth: StyleSheet.hairlineWidth },
   startRow: { alignItems: 'flex-end', paddingHorizontal: 16, paddingTop: 16 },
   start: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   rightRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },

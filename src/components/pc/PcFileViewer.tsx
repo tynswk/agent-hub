@@ -36,10 +36,10 @@ export function PcFileViewer({ root, path, name, size, t }: PcParams) {
   const url = root && path && (Platform.OS === 'web' || API_BASE)
     ? `${API_BASE}/api/files/content?root=${encodeURIComponent(root)}&path=${encodeURIComponent(path)}`
     : '';
-  const top = withControls ? 0 : insets.top;
+  const top = insets.top;
   // 右ペインの中は、左のヘッダ（ScreenShell）と高さを揃える
   const base = embedded ? HEADER_H : 52;
-  const headerH = withControls ? Math.max(base, wc.top) : base + top;
+  const headerH = base + top;
   const metadata = [modified > 0 ? ago(modified) + 'に更新' : '', fmtSize(length)].filter(Boolean).join(' ・ ');
 
   async function share() {

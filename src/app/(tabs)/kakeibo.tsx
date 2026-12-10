@@ -170,8 +170,9 @@ async function deleteEntry(id: string) {
 export default function KakeiboScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const wide = useLayoutClass() === 'wide';
+  const wide = useLayoutClass() !== 'compact';
   const { width } = useWindowDimensions();
+  const leftW = Math.round(Math.min(440, Math.max(300, width * 0.42)));
   const { month, day } = kkView.useStore();
   const entriesQ = useEntries(month);
   const catsQ = useCats();
@@ -553,7 +554,7 @@ export default function KakeiboScreen() {
   if (wide) {
     return (
       <View style={styles.split}>
-        <View style={[styles.left, { width: `${LEFT_FRAC * 100}%` }]}>
+        <View style={[styles.left, { width: leftW }]}>
           <ScreenShell title="家計簿" right={nav}>
             <ScrollView
               contentContainerStyle={{
@@ -566,7 +567,7 @@ export default function KakeiboScreen() {
             </ScrollView>
           </ScreenShell>
         </View>
-        <PaneCtx.Provider value={{ left: width * LEFT_FRAC, embedded: false }}>
+        <PaneCtx.Provider value={{ left: leftW, embedded: false }}>
           <View style={[styles.right, { borderLeftColor: t.line }]}>
             <ScreenShell title="">{list}</ScreenShell>
           </View>
@@ -580,8 +581,6 @@ export default function KakeiboScreen() {
     </ScreenShell>
   );
 }
-
-const LEFT_FRAC = 0.42;
 
 const styles = StyleSheet.create({
   split: { flex: 1, flexDirection: 'row' },

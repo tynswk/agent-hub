@@ -44,8 +44,8 @@ export function ViewerHeader({
   const withControls = wc.active;
   // 右ペインの中は、左のヘッダ（ScreenShell）と高さを揃える
   const base = useContext(PaneCtx).embedded ? HEADER_H : 52;
-  const top = withControls ? 0 : insets.top;
-  const rowH = withControls ? Math.max(base, wc.top) : base + top;
+  const top = insets.top;
+  const rowH = base + top;
   const offOn = useOfflineOn(file.id);
 
   const copyPath = async () => {
