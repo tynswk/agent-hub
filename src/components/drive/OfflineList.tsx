@@ -8,7 +8,7 @@ import { Press } from '@/components/Press';
 import { SwipeRow } from '@/components/SwipeRow';
 import { type DFile, reg } from '@/lib/drive/api';
 import { type OfflineRec, offlineStore, removeAllOffline, removeOffline } from '@/lib/drive/offline';
-import { openFile } from '@/lib/drive/open';
+import { useFileOpeners } from '@/lib/drive/open';
 import { fmtSize } from '@/lib/drive/util';
 import { BAR_H, HEADER_H, useTheme } from '@/theme';
 
@@ -26,6 +26,7 @@ const toFile = (r: OfflineRec): DFile =>
 
 export function OfflineList() {
   const t = useTheme();
+  const { openFile } = useFileOpeners();
   const insets = useSafeAreaInsets();
   const { list } = offlineStore.useStore();
   const rows = [...list].sort((a, b) => a.name.localeCompare(b.name, 'ja'));

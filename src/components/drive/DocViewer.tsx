@@ -26,12 +26,12 @@ import { type DFile, DriveError, fetchText, findByPath, getVersion, parentDirs, 
 import { putBodyText, readBodyText } from '@/lib/drive/cache';
 import { diff3, mergedText } from '@/lib/drive/diff';
 import { localBody, putOfflineText } from '@/lib/drive/offline';
-import { openFile, openViewer } from '@/lib/drive/open';
-import { selectPreview, setPreviewDirtyCheck } from '@/lib/drive/preview';
+import { useFileOpeners } from '@/lib/drive/open';
+import { setPreviewDirtyCheck, useSelectPreview } from '@/lib/drive/preview';
 import { startPoll } from '@/lib/drive/poll';
 import { ago, fmtSize, freshness } from '@/lib/drive/util';
 import { useDiscardGuard } from '@/lib/discard';
-import { PaneCtx } from '@/lib/layout';
+import { PaneCtx, useWindowId } from '@/lib/layout';
 import { MONO, useTheme } from '@/theme';
 
 type K = 'md' | 'code' | 'html';
@@ -60,6 +60,9 @@ export function DocViewer({ file, kind }: { file: DFile; kind: K }) {
   // 右ペインの中では、閉じる・別ファイルへ移るときの破棄確認を selectPreview が担う
   const embedded = useContext(PaneCtx).embedded;
   const guard = useDiscardGuard(dirty && !embedded);
+  const selectPreview = useSelectPreview();
+  const { openFile, openViewer } = useFileOpeners();
+  const winId = useWindowId();
   const close = embedded ? () => selectPreview(null) : guard.close;
   const dirtyRef = useRef(false);
   useEffect(() => {
@@ -67,9 +70,9 @@ export function DocViewer({ file, kind }: { file: DFile; kind: K }) {
   }, [dirty]);
   useEffect(() => {
     if (!embedded) return;
-    setPreviewDirtyCheck(() => dirtyRef.current);
-    return () => setPreviewDirtyCheck(null);
-  }, [embedded]);
+    setPreviewDirtyCheck(winId, () => dirtyRef.current);
+    return () => setPreviewDirtyCheck(winId, null);
+  }, [embedded, winId]);
 
   const applyMeta = (m: Meta) =>
     setF((cur) => {
@@ -278,7 +281,7 @@ export function DocViewer({ file, kind }: { file: DFile; kind: K }) {
         toast('リンク先を開けませんでした');
       }
     },
-    [file, embedded],
+    [file, embedded, openFile],
   );
 
   const bottom = insets.bottom + 24;

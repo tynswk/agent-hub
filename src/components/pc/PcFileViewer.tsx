@@ -12,8 +12,8 @@ import { temporaryFile } from '@/components/pc/fileContent';
 import { Press } from '@/components/Press';
 import { API_BASE } from '@/lib/api';
 import { ago, fmtSize } from '@/lib/drive/util';
-import { openPcFile } from '@/lib/drive/open';
-import { selectPreview } from '@/lib/drive/preview';
+import { useFileOpeners } from '@/lib/drive/open';
+import { useSelectPreview } from '@/lib/drive/preview';
 import { PaneCtx, useControlsInset } from '@/lib/layout';
 import { HEADER_H, useTheme } from '@/theme';
 
@@ -21,6 +21,8 @@ export type PcParams = { root?: string; path?: string; name?: string; size?: str
 
 export function PcFileViewer({ root, path, name, size, t }: PcParams) {
   const theme = useTheme();
+  const selectPreview = useSelectPreview();
+  const { openPcFile } = useFileOpeners();
   const insets = useSafeAreaInsets();
   const embedded = useContext(PaneCtx).embedded;
   const wc = useControlsInset();

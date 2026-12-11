@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DriveFileViewer } from '@/components/drive/DriveFileViewer';
 import { PcFileViewer } from '@/components/pc/PcFileViewer';
-import { previewStore } from '@/lib/drive/preview';
+import { usePreviewSel } from '@/lib/drive/preview';
 import { PaneCtx } from '@/lib/layout';
 import { BAR_H, useTheme } from '@/theme';
 
@@ -10,7 +10,7 @@ import { BAR_H, useTheme } from '@/theme';
 export function PreviewPane({ left }: { left: number }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const { sel } = previewStore.useStore();
+  const sel = usePreviewSel();
   return (
     <PaneCtx.Provider value={{ left, embedded: true }}>
       <View

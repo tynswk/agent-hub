@@ -9,7 +9,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { SkipButton } from '@/components/drive/SkipButton';
 import { Press } from '@/components/Press';
 import { media, stopMedia, togglePlay } from '@/lib/drive/media';
-import { openViewer } from '@/lib/drive/open';
+import { useFileOpeners } from '@/lib/drive/open';
 import { BAR_H, useTheme } from '@/theme';
 import { useWindowSize } from '@/lib/layout';
 
@@ -22,6 +22,7 @@ export function MiniPlayer() {
   const { width } = useWindowSize();
   const f = m.file;
 
+  const { openViewer } = useFileOpeners();
   const expand = () => {
     const cur = media.get().file;
     if (cur) openViewer(cur);

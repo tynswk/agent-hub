@@ -11,8 +11,8 @@ import { Skeleton, SkeletonGate, SkeletonText } from '@/components/Skeleton';
 import { Press } from '@/components/Press';
 import { toast } from '@/components/Toast';
 import { ApiError } from '@/lib/api';
-import { openPcFile } from '@/lib/drive/open';
-import { previewStore } from '@/lib/drive/preview';
+import { useFileOpeners } from '@/lib/drive/open';
+import { usePreviewSel } from '@/lib/drive/preview';
 import { ago } from '@/lib/drive/util';
 import {
   childrenQuery, initPcPins, pcKey, pcTree, rootsQuery, togglePcFolder, togglePcPin,
@@ -82,11 +82,12 @@ const combineFolders = (results: UseQueryResult<PcEntry[]>[]) => results;
 
 export function PcTreeList() {
   const t = useTheme();
+  const { openPcFile } = useFileOpeners();
   const { fontScale } = useWindowSize();
   const insets = useSafeAreaInsets();
   const rowHeight = Math.max(48, Math.ceil(fontScale * 26 + 16));
   const { open, pins, target: pending } = pcTree.useStore();
-  const sel = previewStore.useStore().sel;
+  const sel = usePreviewSel();
   const roots = useQuery(rootsQuery);
   const folders = useQueries({ queries: open.map(childrenQuery), combine: combineFolders });
   const children = useMemo(() => new Map(open.map((f, i) => [pcKey(f), folders[i]])), [open, folders]);

@@ -17,7 +17,7 @@ import { toast } from '@/components/Toast';
 import { findByPath, getMeta } from '@/lib/drive/api';
 import { authStore, login } from '@/lib/drive/auth';
 import { driveLogout, driveUi, initDriveUi } from '@/lib/drive/data';
-import { openFile } from '@/lib/drive/open';
+import { useFileOpeners } from '@/lib/drive/open';
 import { useLayoutClass } from '@/lib/layout';
 import { fileLocation, pcTree } from '@/lib/pcTree';
 import { HEADER_H, useTheme } from '@/theme';
@@ -51,6 +51,7 @@ function LoginView() {
 
 export default function DriveScreen() {
   const t = useTheme();
+  const { openFile } = useFileOpeners();
   const insets = useSafeAreaInsets();
   const split = useLayoutClass() !== 'compact';
   const auth = authStore.useStore();
@@ -90,7 +91,7 @@ export default function DriveScreen() {
         toast('ファイルを開けませんでした');
       }
     })();
-  }, [auth.status, params.id, params.path]);
+  }, [auth.status, params.id, params.path, openFile]);
 
   const places: { key: 'google' | 'pc' | 'offline'; label: string }[] = [
     { key: 'google', label: 'Google Drive' },

@@ -16,7 +16,7 @@ import { type DFile, reg } from '@/lib/drive/api';
 import { startPoll } from '@/lib/drive/poll';
 import { ALL, checkRecent, driveUi, loadRecent, pinStore, recentStore, setScope } from '@/lib/drive/data';
 import { nowPlaying } from '@/lib/drive/media';
-import { previewStore } from '@/lib/drive/preview';
+import { usePreviewSel } from '@/lib/drive/preview';
 import { canSave, useOfflineRow } from '@/lib/drive/offline';
 import { ago, freshness, groupOf } from '@/lib/drive/util';
 import { BAR_H, HEADER_H, useTheme } from '@/theme';
@@ -49,7 +49,7 @@ export function FileRow({
   const off = useOfflineRow(f.id);
   const box = useRef<ComponentRef<typeof View>>(null);
   const playId = nowPlaying.useStore().id;
-  const sel = previewStore.useStore().sel;
+  const sel = usePreviewSel();
   const selected = sel?.kind === 'drive' && sel.id === f.id;
   const fr = freshness(f.t);
   const playing = playId === f.id;

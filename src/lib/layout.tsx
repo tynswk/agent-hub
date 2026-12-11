@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Dimensions, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { useWindowControlsInset } from '../../modules/window-controls/src';
 
 export type LayoutClass = 'compact' | 'medium' | 'wide';
@@ -10,17 +10,17 @@ export type WindowSize = { width: number; height: number; fontScale: number };
 // （キーウインドウのもの）になるため、複数ウインドウでは各ウインドウのルートで測った値を使う。
 const WindowSizeCtx = createContext<WindowSize | null>(null);
 
-// 直近に測ったウインドウの幅。React の外（open.ts など）から呼ぶ処理が使う。
-// 複数ウインドウのときは最後にレイアウトが変わったウインドウの値になる。
-let lastWindowWidth: number | null = null;
-export const getLastWindowWidth = () => lastWindowWidth ?? Dimensions.get('window').width;
+// ウインドウ（マウント）ごとの識別子。ウインドウごとの状態（右ペインの選択など）のキーにする。
+const WindowIdCtx = createContext('default');
+export const useWindowId = () => useContext(WindowIdCtx);
+let windowSeq = 0;
 
 export function WindowSizeProvider({ children }: { children: ReactNode }) {
   const dims = useWindowDimensions();
+  const [winId] = useState(() => `w${++windowSeq}`);
   const [measured, setMeasured] = useState<{ width: number; height: number } | null>(null);
   const onLayout = useCallback((e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
-    lastWindowWidth = width;
     setMeasured((p) => (p && p.width === width && p.height === height ? p : { width, height }));
   }, []);
   // 初回の onLayout 前は useWindowDimensions の値で描き、ちらつきを避ける
@@ -34,7 +34,9 @@ export function WindowSizeProvider({ children }: { children: ReactNode }) {
   );
   return (
     <View style={{ flex: 1 }} onLayout={onLayout}>
-      <WindowSizeCtx.Provider value={value}>{children}</WindowSizeCtx.Provider>
+      <WindowIdCtx.Provider value={winId}>
+        <WindowSizeCtx.Provider value={value}>{children}</WindowSizeCtx.Provider>
+      </WindowIdCtx.Provider>
     </View>
   );
 }
