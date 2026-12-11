@@ -98,12 +98,17 @@ export async function openMedia(f: DFile) {
   nowPlaying.set({ id: f.id });
   syncLoop();
   try {
-    const [ab, loop] = await Promise.all([jget<Ab>('dv_ab:' + f.id), jget<boolean>('dv_loop:' + f.id)]);
+    // 区間・ループの読み出しと再生元の用意（手元確認・トークン）は並べて進める
+    const [ab, loop, src] = await Promise.all([
+      jget<Ab>('dv_ab:' + f.id),
+      jget<boolean>('dv_loop:' + f.id),
+      sourceOf(f),
+    ]);
     if (media.get().file?.id !== f.id) return;
     const okAb = ab && ab.b - ab.a >= AB_MIN ? ab : null;
     media.set({ ab: okAb, loop: !!loop });
     syncLoop();
-    await player.replaceAsync(await sourceOf(f));
+    await player.replaceAsync(src);
     player.playbackRate = 1;
     player.play();
     void cacheAndSwap(f);
@@ -214,6 +219,8 @@ export function MediaHost() {
     p.showNowPlayingNotification = true;
     p.timeUpdateEventInterval = 0.5;
     p.preservesPitch = true;
+    // 止まりにくさより鳴り始めの速さを優先する（AVPlayer は既定で十分に溜めてから鳴らす）
+    p.bufferOptions = { ...p.bufferOptions, waitsToMinimizeStalling: false, preferredForwardBufferDuration: 4 };
   });
   useEffect(() => {
     media.set({ player });

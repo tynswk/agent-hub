@@ -39,6 +39,8 @@ export function useFileOpeners() {
 // 一覧の行から来たものは reg に載せておき、ビューアが id で引く。forceRoute：必ず全画面で開く
 function openViewer(win: Win, f: DFile, forceRoute = false) {
   reg.set(f.id, f);
+  // 音声・動画は画面が開くのを待たずに読み込みを始める（開く動きと並べて進める）
+  if (f.mimeType.startsWith('audio/') || f.mimeType.startsWith('video/')) void openMedia(f);
   if (!forceRoute && paneMode(win)) return showInPane(win, { kind: 'drive', id: f.id });
   router.push({ pathname: '/viewer' as '/', params: { id: f.id } });
 }

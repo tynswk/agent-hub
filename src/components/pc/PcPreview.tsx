@@ -120,6 +120,10 @@ function MediaPreview({ url, retry }: { url: string; retry: () => void }) {
     headers && Object.keys(headers).length > 0
       ? { uri: url, contentType: 'progressive', headers }
       : { uri: url, contentType: 'progressive' },
+    // 鳴り始めの速さを優先する（Drive 側のプレーヤーと同じ設定）
+    (p) => {
+      p.bufferOptions = { ...p.bufferOptions, waitsToMinimizeStalling: false, preferredForwardBufferDuration: 4 };
+    },
   );
   const { status } = useEvent(player, 'statusChange', { status: player.status });
   if (status === 'error') return <PreviewStatus message="このファイルを再生できませんでした" retry={retry} />;
