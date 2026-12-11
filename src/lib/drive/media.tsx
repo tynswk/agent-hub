@@ -13,6 +13,11 @@ import { createStore } from '@/lib/kakeibo';
 // 再生中のファイルIDだけ（一覧の行が毎回再描画されないよう、時刻の更新とは分ける）
 export const nowPlaying = createStore({ id: '' });
 
+// ウィンドウごとの再生カード開閉状態（音声・動画共通）
+export const playerCard = createStore({ ids: {} as Record<string, boolean> });
+export const setPlayerCard = (winId: string, open: boolean) =>
+  playerCard.set({ ids: { ...playerCard.get().ids, [winId]: open } });
+
 export const REBUILD_LEFT_MS = 5 * 60e3;
 
 export const media = createStore({

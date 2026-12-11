@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef } from 'react';
 import { type DFile, reg } from '@/lib/drive/api';
-import { openMedia } from '@/lib/drive/media';
+import { media, openMedia, setPlayerCard } from '@/lib/drive/media';
 import { type PreviewSel, selectPreview } from '@/lib/drive/preview';
 import { type LayoutClass, useLayoutClass, useWindowId } from '@/lib/layout';
 import { tabBoot } from '@/tabState';
@@ -55,12 +55,20 @@ function openPcFile(win: Win, f: PcFileArgs, forceRoute = false) {
   });
 }
 
-// 一覧・リンクからのタップ。音声は全画面を開かずミニバーで再生する（展開は openViewer）
+// 一覧・リンクからのタップ。音声はミニバーで開始、動画は同じカードをそのまま展開する（スマホ全画面／2ペイン右画面）
 function openFile(win: Win, f: DFile, forceRoute = false) {
   if (f.mimeType.startsWith('audio/')) {
     reg.set(f.id, f);
     void openMedia(f);
     return;
   }
+  if (f.mimeType.startsWith('video/')) {
+    reg.set(f.id, f);
+    void openMedia(f);
+    setPlayerCard(win.id, true);
+    return;
+  }
+  // 2ペインで動画カードが開いているときに別ファイルを開いたら、カードを畳んで右ペインを譲る
+  if (media.get().file?.mimeType.startsWith('video/')) setPlayerCard(win.id, false);
   openViewer(win, f, forceRoute);
 }
