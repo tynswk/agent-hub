@@ -9,6 +9,7 @@ import Animated, {
   Easing,
   FadeIn,
   FadeOut,
+  type SharedValue,
   interpolateColor,
   useAnimatedReaction,
   useAnimatedStyle,
@@ -61,6 +62,28 @@ const clamp01 = (x: number) => {
   return Math.max(0, Math.min(1, x));
 };
 
+// 共通部品：同じ要素が ミニの位置・大きさ → カードの位置・大きさ へ動く（基準はカードでの大きさ）
+// ワークレット内から非ワークレット関数を呼ばないよう、位置オフセットは数値で渡す
+function useFlyStyle(
+  p: SharedValue<number>,
+  wm: number,
+  wc: number,
+  size: number,
+  mini: number,
+  miniFromRight: number,
+  cardFromCenter: number,
+) {
+  return useAnimatedStyle(() => {
+    const q = p.get();
+    const cw = lerp(wm, wc, q);
+    const cx = lerp(cw - miniFromRight, cw / 2 + cardFromCenter, q);
+    const cy = lerp(BAR_H / 2, TRANSPORT_CY, q);
+    return {
+      transform: [{ translateX: cx - size / 2 }, { translateY: cy - size / 2 }, { scale: lerp(mini / size, 1, q) }],
+    };
+  });
+}
+
 export function MiniPlayer() {
   const t = useTheme();
   const m = media.useStore();
@@ -100,10 +123,13 @@ export function MiniPlayer() {
     setSpeedOpen(false);
     measured.current = false;
   };
+  const wasOpen = useRef(false);
   useEffect(() => {
     if (open) {
+      wasOpen.current = true;
       p.set(withTiming(1, TIMING));
-    } else {
+    } else if (wasOpen.current) {
+      wasOpen.current = false;
       p.set(
         withTiming(0, TIMING, (fin) => {
           'worklet';
@@ -115,7 +141,7 @@ export function MiniPlayer() {
   useAnimatedReaction(
     () => p.get() > 0.5,
     (v, prev) => {
-      if (v !== prev) scheduleOnRN(setCardMode, v);
+      if (prev !== null && v !== prev) scheduleOnRN(setCardMode, v);
     },
   );
   const fid = f?.id;
@@ -195,25 +221,9 @@ export function MiniPlayer() {
     const k = clamp01((p.get() - 0.4) / 0.6);
     return { opacity: k, transform: [{ translateY: (1 - k) * 18 }] };
   });
-  const cwOf = (q: number) => {
-    'worklet';
-    return lerp(wm, wc, q);
-  };
-  // 共通部品：同じ要素が ミニの位置・大きさ → カードの位置・大きさ へ動く（基準はカードでの大きさ）
-  const fly = (size: number, mini: number, cxMini: (cw: number) => number, cxCard: (cw: number) => number) =>
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    useAnimatedStyle(() => {
-      const q = p.get();
-      const cw = cwOf(q);
-      const cx = lerp(cxMini(cw), cxCard(cw), q);
-      const cy = lerp(BAR_H / 2, TRANSPORT_CY, q);
-      return {
-        transform: [{ translateX: cx - size / 2 }, { translateY: cy - size / 2 }, { scale: lerp(mini / size, 1, q) }],
-      };
-    });
-  const playFly = fly(84, 40, (cw) => cw - 66, (cw) => cw / 2);
-  const backFly = fly(56, 40, (cw) => cw - 106, (cw) => cw / 2 - 84);
-  const fwdFly = fly(56, 40, (cw) => cw - 26, (cw) => cw / 2 + 84);
+  const playFly = useFlyStyle(p, wm, wc, 84, 40, 66, 0);
+  const backFly = useFlyStyle(p, wm, wc, 56, 40, 106, -84);
+  const fwdFly = useFlyStyle(p, wm, wc, 56, 40, 26, 84);
   const thumbFly = useAnimatedStyle(() => {
     const q = p.get();
     return {
@@ -228,7 +238,7 @@ export function MiniPlayer() {
       left,
       top: lerp(0, 26, q),
       height: lerp(BAR_H, 28, q),
-      width: cwOf(q) - left - lerp(132, PAD + 44 + 10, q),
+      width: lerp(wm, wc, q) - left - lerp(132, PAD + 44 + 10, q),
     };
   });
   const titleText = useAnimatedStyle(() => ({ fontSize: lerp(15, 21, p.get()) }));

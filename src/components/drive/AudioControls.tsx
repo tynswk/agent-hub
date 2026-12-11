@@ -238,7 +238,10 @@ const TICK = 0.25;
 const TICKS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const THUMB = 26;
 
-const rateFrac = (r: number) => (r - R_MIN) / (R_MAX - R_MIN);
+const rateFrac = (r: number) => {
+  'worklet';
+  return (r - R_MIN) / (R_MAX - R_MIN);
+};
 export const fmtRate = (r: number) => `${+r.toFixed(2)}×`;
 
 function tickHaptic() {
