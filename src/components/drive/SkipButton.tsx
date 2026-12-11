@@ -2,6 +2,7 @@
 // 戻し・送りボタン。タップで skipStore の秒数だけ動かし、長押しで秒数メニュー
 import * as Haptics from 'expo-haptics';
 import { RotateCcw, RotateCw } from 'lucide-react-native';
+import { useState } from 'react';
 import { Alert, Platform, StyleSheet, Text, View } from 'react-native';
 import { GlassMenu } from '@/components/GlassMenu';
 import { BouncePress } from '@/components/BouncePress';
@@ -41,12 +42,15 @@ export function SkipButton({ dir, size = 44, icon = 26 }: { dir: 'back' | 'fwd';
     { key: 'custom', label: '指定…', onSelect: () => askCustom(dir) },
   ];
   const go = () => skipBy(sign * skipStore.get()[dir]);
+  // iOS ではネイティブのメニューが押下を受けるので、タップ確定時に弾みだけ再生する
+  const [pulse, setPulse] = useState(0);
   return (
     <GlassMenu
       items={items}
       selectedKey={String(sec)}
       onPrimaryAction={() => {
         Haptics.selectionAsync();
+        setPulse((n) => n + 1);
         go();
       }}
       style={{ width: size, height: size }}
@@ -55,6 +59,7 @@ export function SkipButton({ dir, size = 44, icon = 26 }: { dir: 'back' | 'fwd';
         <BouncePress
           onPress={go}
           onLongPress={open}
+          pulse={pulse}
           style={[styles.btn, { width: size, height: size, borderRadius: size / 2 }]}
           accessibilityLabel={dir === 'back' ? `${sec}秒戻す` : `${sec}秒進める`}
         >

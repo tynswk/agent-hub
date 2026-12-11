@@ -1,8 +1,8 @@
 'use no memo';
 import * as Haptics from 'expo-haptics';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 
 // 押下の反応の値（実機で詰めるときはここだけ触る）
 export const BOUNCE = {
@@ -23,13 +23,26 @@ type Props = {
   onPress?: () => void;
   onLongPress?: () => void;
   accessibilityLabel?: string;
+  // 値が変わるたびに「凹んで弾む」を1回だけ再生する。
+  // iOS で SwiftUI のメニューが上に重なり、押下がこの部品に届かないボタン用
+  pulse?: number;
   children?: ReactNode;
 };
 
 // ミニバー・カードの丸ボタン用。押すと凹み、離すと弾んで戻る。暗くはしない。
-export function BouncePress({ style, onPress, onLongPress, accessibilityLabel, children }: Props) {
+export function BouncePress({ style, onPress, onLongPress, accessibilityLabel, pulse, children }: Props) {
   const scale = useSharedValue(1);
   const hl = useSharedValue(0);
+  useEffect(() => {
+    if (!pulse) return;
+    hl.set(withSequence(withTiming(1, { duration: BOUNCE.highlightInMs }), withTiming(0, { duration: BOUNCE.highlightOutMs })));
+    scale.set(
+      withSequence(
+        withTiming(BOUNCE.pressScale, { duration: 70 }),
+        withSpring(1, { ...BOUNCE.releaseSpring, velocity: (BOUNCE.releasePeak - BOUNCE.pressScale) * 12 }),
+      ),
+    );
+  }, [pulse, hl, scale]);
   const body = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
   const glow = useAnimatedStyle(() => ({ opacity: hl.get() }));
   return (
