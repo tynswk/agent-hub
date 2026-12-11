@@ -27,7 +27,8 @@ type GlassProps = Omit<ViewProps, 'style'> & {
 export function Glass({ style, radius, blur, fill, border, interactive = false, tint, children, ...rest }: GlassProps) {
   const t = useTheme();
   const bw = border === false ? 0 : 1;
-  const base: ViewStyle = { borderRadius: radius, borderCurve: 'circular', borderWidth: bw, overflow: 'hidden' };
+  // zIndex 0 で重なりの文脈を作り、下地の zIndex -1 がこの外へ沈まないようにする
+  const base: ViewStyle = { borderRadius: radius, borderCurve: 'circular', borderWidth: bw, overflow: 'hidden', zIndex: 0 };
   if (liquidGlass) {
     return (
       <GlassView
@@ -46,8 +47,9 @@ export function Glass({ style, radius, blur, fill, border, interactive = false, 
   }
   return (
     <View style={[base, { borderColor: border === false ? undefined : (border ?? t.glassBrd) }, style]} {...rest}>
-      {blur ? <BlurView intensity={blur} tint={t.blurTint} style={StyleSheet.absoluteFill} /> : null}
-      {fill ? <View style={[StyleSheet.absoluteFill, { backgroundColor: fill }]} /> : null}
+      {/* 下地は中身より奥へ（Web では absolute の層が static な svg より手前に描かれるため） */}
+      {blur ? <BlurView intensity={blur} tint={t.blurTint} style={[StyleSheet.absoluteFill, styles.under]} /> : null}
+      {fill ? <View style={[StyleSheet.absoluteFill, styles.under, { backgroundColor: fill }]} /> : null}
       {children}
     </View>
   );
@@ -87,5 +89,6 @@ export function GlassButton({ style, radius, fill, border, tint, innerStyle, chi
 }
 
 const styles = StyleSheet.create({
+  under: { zIndex: -1 },
   btnInner: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 0 },
 });
