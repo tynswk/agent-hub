@@ -41,12 +41,12 @@ export function UsagePanel() {
               ) : (
                 <>
                   <LimitRing value={v} size={72} stroke={7} font={19} />
-                  <View style={{ gap: 8 }}>
-                    <Text style={[styles.line, { color: t.ink }]}>
+                  <View style={styles.lines}>
+                    <Text style={[styles.line, { color: t.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
                       <Text style={{ color: t.ink2 }}>残り　</Text>
                       {v === null ? '—' : `${v}%`}
                     </Text>
-                    <Text style={[styles.line, { color: t.ink }]}>
+                    <Text style={[styles.line, { color: t.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
                       <Text style={{ color: t.ink2 }}>リセット　</Text>
                       {fmtReset(d?.reset)}
                     </Text>
@@ -96,5 +96,6 @@ const styles = StyleSheet.create({
   body: { flexDirection: 'row', alignItems: 'center', gap: 18, minHeight: 72 },
   credit: { height: 36, justifyContent: 'center' },
   amount: { fontSize: 30, lineHeight: 36, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  lines: { flex: 1, minWidth: 0, gap: 8 },
   line: { fontSize: 14 },
 });

@@ -272,7 +272,7 @@ export default function KakeiboScreen() {
       <Press mode="dim" style={round} onPress={() => go(shiftMonth(month, -1))} accessibilityLabel="前の月">
         <ChevronLeft size={19} color={t.ink} />
       </Press>
-      <Text style={[styles.mtitle, { color: t.ink }]}>
+      <Text style={[styles.mtitle, { color: t.ink }]} numberOfLines={1}>
         {vy}年{vm}月
       </Text>
       <Press mode="dim" style={round} onPress={() => go(shiftMonth(month, 1))} accessibilityLabel="次の月">
@@ -555,7 +555,7 @@ export default function KakeiboScreen() {
     return (
       <View style={styles.split}>
         <View style={[styles.left, { width: leftW }]}>
-          <ScreenShell title="家計簿" right={nav}>
+          <ScreenShell title="家計簿">
             <ScrollView
               contentContainerStyle={{
                 paddingTop: insets.top + HEADER_H,
@@ -569,7 +569,7 @@ export default function KakeiboScreen() {
         </View>
         <PaneCtx.Provider value={{ left: leftW, embedded: false }}>
           <View style={[styles.right, { borderLeftColor: t.line }]}>
-            <ScreenShell title="">{list}</ScreenShell>
+            <ScreenShell title={nav}>{list}</ScreenShell>
           </View>
         </PaneCtx.Provider>
       </View>
@@ -598,7 +598,7 @@ const styles = StyleSheet.create({
   mtitle: {
     fontSize: 15,
     fontWeight: '700',
-    width: 98,
+    minWidth: 98,
     textAlign: 'center',
     fontVariant: ['tabular-nums'],
   },

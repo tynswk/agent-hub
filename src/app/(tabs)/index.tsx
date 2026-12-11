@@ -155,18 +155,21 @@ function SessionSide() {
         <ElevatedApprovalBar />
         <UsagePanel />
         <NewSessionFields s={form} />
-        <View style={styles.startRow}>
-          <Press
-            mode="dim"
-            disabled={!!starting}
-            onPress={start}
-            style={[styles.start, { backgroundColor: t.fresh, opacity: starting ? 0.5 : 1 }]}
-            accessibilityLabel="セッションを開始"
-          >
-            <Play size={19} color="#000" fill="#000" style={{ marginLeft: 2 }} />
-          </Press>
-        </View>
       </ScrollView>
+      {/* 開始ボタンは右列の右下に浮かせて固定（ピルバーと縦中心を揃える） */}
+      <Press
+        mode="dim"
+        disabled={!!starting}
+        onPress={start}
+        style={[
+          styles.start,
+          styles.startFloat,
+          { bottom: Math.max(insets.bottom - 6, 12) + (BAR_H - START_D) / 2, backgroundColor: t.fresh, opacity: starting ? 0.5 : 1 },
+        ]}
+        accessibilityLabel="セッションを開始"
+      >
+        <Play size={20} color="#000" fill="#000" style={{ marginLeft: 2 }} />
+      </Press>
     </ScreenShell>
   );
 }
@@ -381,12 +384,21 @@ export default function SessionsScreen() {
   );
 }
 
+const START_D = 52;
+
 const styles = StyleSheet.create({
   split: { flex: 1, flexDirection: 'row' },
   main: { flex: 1, minWidth: 0 },
   side: { borderLeftWidth: StyleSheet.hairlineWidth },
-  startRow: { alignItems: 'flex-end', paddingHorizontal: 16, paddingTop: 16 },
-  start: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  start: { width: START_D, height: START_D, borderRadius: START_D / 2, alignItems: 'center', justifyContent: 'center' },
+  startFloat: {
+    position: 'absolute',
+    right: 16,
+    shadowColor: '#000',
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+  },
   rightRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   plus: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   lims: { flex: 1, flexDirection: 'row', gap: 18, marginRight: 8, alignSelf: 'stretch' },
