@@ -12,10 +12,12 @@ import { initAuth } from '@/lib/drive/auth';
 import { initOffline } from '@/lib/drive/offline';
 import { MediaHost } from '@/lib/drive/media';
 import { initHubAuth } from '@/lib/hubAuth';
+import { WindowSizeProvider } from '@/lib/layout';
 import { initLocal } from '@/lib/local';
 import { startOtaWatcher } from '@/lib/ota';
 import { queryClient } from '@/lib/queryClient';
 import { useTheme } from '@/theme';
+import { WindowControlsProvider } from '../../modules/window-controls/src';
 
 // iOS は標準のシート（formSheet）。Android（Expo Go での確認用）は formSheet の中身が描画されないため通常のモーダルにする。
 const SHEET_PRESENTATION = Platform.OS === 'ios' ? 'formSheet' : 'modal';
@@ -56,7 +58,10 @@ export default function RootLayout() {
 
   if (fatal) return <ErrorScreen error={fatal} />;
 
+  // ウインドウ（surface）ごとに、幅の測定と信号機プローブを敷く
   return (
+    <WindowSizeProvider>
+    <WindowControlsProvider>
     <GestureHandlerRootView style={[styles.flex, { backgroundColor: t.paper }]}>
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
@@ -132,6 +137,8 @@ export default function RootLayout() {
         </QueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
+    </WindowControlsProvider>
+    </WindowSizeProvider>
   );
 }
 

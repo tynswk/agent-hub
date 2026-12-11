@@ -1,9 +1,8 @@
 import { router } from 'expo-router';
-import { Dimensions } from 'react-native';
 import { type DFile, reg } from '@/lib/drive/api';
 import { openMedia } from '@/lib/drive/media';
 import { type PreviewSel, selectPreview } from '@/lib/drive/preview';
-import { layoutClassOf } from '@/lib/layout';
+import { getLastWindowWidth, layoutClassOf } from '@/lib/layout';
 import { tabBoot } from '@/tabState';
 
 // medium・wide ではファイルタブの右ペインに出す。ほかのタブから呼ばれたときはファイルタブへ移る
@@ -11,7 +10,7 @@ function showInPane(sel: PreviewSel) {
   selectPreview(sel);
   if (tabBoot.current !== 'drive') router.navigate('/drive' as '/');
 }
-const paneMode = () => layoutClassOf(Dimensions.get('window').width) !== 'compact';
+const paneMode = () => layoutClassOf(getLastWindowWidth()) !== 'compact';
 
 // ビューアを開く。compact は全画面のシート、それ以外は右ペイン。
 // 一覧の行から来たものは reg に載せておき、ビューアが id で引く。forceRoute：必ず全画面で開く

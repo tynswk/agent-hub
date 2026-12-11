@@ -1,7 +1,7 @@
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { Film, Music, Pause, Play } from 'lucide-react-native';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +11,7 @@ import { Press } from '@/components/Press';
 import { media, stopMedia, togglePlay } from '@/lib/drive/media';
 import { openViewer } from '@/lib/drive/open';
 import { BAR_H, useTheme } from '@/theme';
+import { useWindowSize } from '@/lib/layout';
 
 const SWIPE_CLOSE = 80;
 
@@ -18,7 +19,7 @@ export function MiniPlayer() {
   const t = useTheme();
   const m = media.useStore();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width } = useWindowSize();
   const f = m.file;
 
   const expand = () => {

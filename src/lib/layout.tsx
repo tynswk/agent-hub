@@ -1,15 +1,57 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { useWindowDimensions } from 'react-native';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Dimensions, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { useWindowControlsInset } from '../../modules/window-controls/src';
 
 export type LayoutClass = 'compact' | 'medium' | 'wide';
+
+export type WindowSize = { width: number; height: number; fontScale: number };
+
+// このウインドウ（surface）自身の大きさ。useWindowDimensions は全ウインドウで共通の値
+// （キーウインドウのもの）になるため、複数ウインドウでは各ウインドウのルートで測った値を使う。
+const WindowSizeCtx = createContext<WindowSize | null>(null);
+
+// 直近に測ったウインドウの幅。React の外（open.ts など）から呼ぶ処理が使う。
+// 複数ウインドウのときは最後にレイアウトが変わったウインドウの値になる。
+let lastWindowWidth: number | null = null;
+export const getLastWindowWidth = () => lastWindowWidth ?? Dimensions.get('window').width;
+
+export function WindowSizeProvider({ children }: { children: ReactNode }) {
+  const dims = useWindowDimensions();
+  const [measured, setMeasured] = useState<{ width: number; height: number } | null>(null);
+  const onLayout = useCallback((e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    lastWindowWidth = width;
+    setMeasured((p) => (p && p.width === width && p.height === height ? p : { width, height }));
+  }, []);
+  // 初回の onLayout 前は useWindowDimensions の値で描き、ちらつきを避ける
+  const value = useMemo<WindowSize>(
+    () => ({
+      width: measured?.width ?? dims.width,
+      height: measured?.height ?? dims.height,
+      fontScale: dims.fontScale,
+    }),
+    [measured, dims.width, dims.height, dims.fontScale],
+  );
+  return (
+    <View style={{ flex: 1 }} onLayout={onLayout}>
+      <WindowSizeCtx.Provider value={value}>{children}</WindowSizeCtx.Provider>
+    </View>
+  );
+}
+
+// useWindowDimensions のウインドウごと版。Provider の外（モーダルのホスト等）では従来の値になる。
+export function useWindowSize(): WindowSize {
+  const ctx = useContext(WindowSizeCtx);
+  const dims = useWindowDimensions();
+  return ctx ?? dims;
+}
 
 // 端末の種類ではなくウインドウ幅で決める（Web 版も同じ）
 export const layoutClassOf = (width: number): LayoutClass =>
   width >= 1000 ? 'wide' : width >= 600 ? 'medium' : 'compact';
 
 export function useLayoutClass(): LayoutClass {
-  return layoutClassOf(useWindowDimensions().width);
+  return layoutClassOf(useWindowSize().width);
 }
 
 // 1 列表示の画面が中央に置く最大幅
@@ -30,7 +72,7 @@ export function useControlsInset(extraEdge = 0) {
 
 // 幅が変わった直後 ms の間だけ true（並べ替えアニメーションを止めるのに使う）
 export function useRecentlyResized(ms = 400) {
-  const { width } = useWindowDimensions();
+  const { width } = useWindowSize();
   const first = useRef(true);
   const [quiet, setQuiet] = useState(false);
   useEffect(() => {

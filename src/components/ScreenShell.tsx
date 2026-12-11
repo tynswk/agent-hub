@@ -1,8 +1,8 @@
 import { BlurView } from 'expo-blur';
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { COLUMN_MAX, useControlsInset } from '@/lib/layout';
+import { COLUMN_MAX, useControlsInset, useWindowSize } from '@/lib/layout';
 import { HEADER_H, useTheme } from '@/theme';
 
 export function ScreenShell({
@@ -19,7 +19,7 @@ export function ScreenShell({
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width } = useWindowSize();
   const colEdge = column ? Math.max(0, (width - COLUMN_MAX) / 2) : 0;
   // 信号機が出ているときは、その右隣に並べる（この列の左辺が信号機に重なるときだけ）。
   // 縦は safe area 上端＋ヘッダ行の中心が信号機の中心と一致するので、ずらさない

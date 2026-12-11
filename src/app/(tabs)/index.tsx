@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect } from 'expo-router';
 import { FolderOpen, Play, Plus } from 'lucide-react-native';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { AppState, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AppState, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ElevatedApprovalBar, ElevatedSecretButton } from '@/components/ElevatedApprovalBar';
@@ -15,7 +15,7 @@ import { Skeleton, SkeletonGate, SkeletonText } from '@/components/Skeleton';
 import { toast } from '@/components/Toast';
 import { UsagePanel } from '@/components/UsagePanel';
 import { ApiError, apiGet } from '@/lib/api';
-import { PaneCtx, useLayoutClass, useRecentlyResized } from '@/lib/layout';
+import { PaneCtx, useLayoutClass, useRecentlyResized, useWindowSize } from '@/lib/layout';
 import {
   CREDITS_META,
   CREDIT_SHEET,
@@ -178,7 +178,7 @@ export default function SessionsScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const wide = useLayoutClass() !== 'compact';
-  const { width } = useWindowDimensions();
+  const { width } = useWindowSize();
   const sideW = width >= 1000 ? 360 : 280;
   const quiet = useRecentlyResized();
   const q = useSessions();

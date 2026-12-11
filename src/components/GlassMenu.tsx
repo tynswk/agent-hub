@@ -20,11 +20,11 @@ import {
   Text,
   View,
   type ViewStyle,
-  useWindowDimensions,
 } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Press } from '@/components/Press';
 import { useTheme } from '@/theme';
+import { useWindowSize } from '@/lib/layout';
 
 export type MenuItem = { key: string; label: string; onSelect: () => void; danger?: boolean };
 
@@ -71,7 +71,7 @@ export function GlassMenu({
   style?: StyleProp<ViewStyle>;
 }) {
   const t = useTheme();
-  const { width: sw, height: sh } = useWindowDimensions();
+  const { width: sw, height: sh } = useWindowSize();
   const box = useRef<ComponentRef<typeof View>>(null);
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const [visible, setVisible] = useState(false);

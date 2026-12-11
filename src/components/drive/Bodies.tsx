@@ -9,7 +9,7 @@ import { AbEditBar, LoopButton, SeekBar, SpeedSlider } from '@/components/drive/
 import { SkipButton } from '@/components/drive/SkipButton';
 import { VideoView } from 'expo-video';
 import { useEffect, useState } from 'react';
-import { Linking, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { BodySkeleton } from '@/components/Skeleton';
 import { Press } from '@/components/Press';
@@ -18,6 +18,7 @@ import { type DFile, DriveError, authHeaders, contentUrl, downloadToCache, getVe
 import { localBody, refreshSavedNow } from '@/lib/drive/offline';
 import { exitAbEdit, media, openMedia, togglePlay } from '@/lib/drive/media';
 import { useTheme } from '@/theme';
+import { useWindowSize } from '@/lib/layout';
 
 export const driveUrl = (f: DFile) => `https://drive.google.com/file/d/${encodeURIComponent(f.id)}/view`;
 
@@ -38,7 +39,7 @@ export function OpenInDrive({ file }: { file: DFile }) {
 
 export function ImageBody({ file }: { file: DFile }) {
   const t = useTheme();
-  const win = useWindowDimensions();
+  const win = useWindowSize();
   const [box, setBox] = useState({ w: win.width, h: win.height });
   const [headers, setHeaders] = useState<Record<string, string> | null>(null);
   const [localUri, setLocalUri] = useState<string | null>(null);

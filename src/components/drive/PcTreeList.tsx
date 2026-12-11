@@ -2,7 +2,7 @@
 import { useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight, Folder, FolderOpen, Pin } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FileName, kindIcon } from '@/components/drive/parts';
 import { previewKind } from '@/components/pc/fileContent';
@@ -20,6 +20,7 @@ import {
 } from '@/lib/pcTree';
 import { queryClient } from '@/lib/queryClient';
 import { BAR_H, HEADER_H, useTheme } from '@/theme';
+import { useWindowSize } from '@/lib/layout';
 
 type Row = { key: string; depth: number } & (
   | { kind: 'folder' | 'pin'; folder: PcPin; open: boolean }
@@ -81,7 +82,7 @@ const combineFolders = (results: UseQueryResult<PcEntry[]>[]) => results;
 
 export function PcTreeList() {
   const t = useTheme();
-  const { fontScale } = useWindowDimensions();
+  const { fontScale } = useWindowSize();
   const insets = useSafeAreaInsets();
   const rowHeight = Math.max(48, Math.ceil(fontScale * 26 + 16));
   const { open, pins, target: pending } = pcTree.useStore();

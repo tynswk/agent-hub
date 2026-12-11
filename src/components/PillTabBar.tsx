@@ -5,7 +5,7 @@ import { Folder, Terminal, Wallet } from 'lucide-react-native';
 import { Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { useEffect } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import {
   GestureDetector,
   useCompetingGestures,
@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { tabBoot } from '@/tabState';
 import { BAR_H, useTheme } from '@/theme';
+import { useWindowSize } from '@/lib/layout';
 
 type BottomTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
@@ -33,7 +34,7 @@ const SPRING = { damping: 22, stiffness: 260, mass: 0.7 };
 export function PillTabBar({ state, descriptors, navigateToTab }: BottomTabBarProps) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width } = useWindowSize();
   const n = state.routes.length;
   const barW = Math.min(width - 48, 280);
   // borderWidth: 1 の上下左右 2px を引いた内側サイズで計算する

@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { Camera, ChevronLeft, ChevronRight, Clock, Pencil } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AppState, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CatBand, Calendar, DayBars, aggregate } from '@/components/KakeiboCharts';
 import { Loader } from '@/components/Loader';
@@ -13,7 +13,7 @@ import { Skeleton, SkeletonGate, SkeletonText } from '@/components/Skeleton';
 import { SwipeRow } from '@/components/SwipeRow';
 import { toast } from '@/components/Toast';
 import { apiGet, apiPost } from '@/lib/api';
-import { PaneCtx, useLayoutClass } from '@/lib/layout';
+import { PaneCtx, useLayoutClass, useWindowSize } from '@/lib/layout';
 import {
   type Entry,
   type PendingJob,
@@ -171,7 +171,7 @@ export default function KakeiboScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const wide = useLayoutClass() !== 'compact';
-  const { width } = useWindowDimensions();
+  const { width } = useWindowSize();
   const leftW = Math.round(Math.min(440, Math.max(300, width * 0.42)));
   const { month, day } = kkView.useStore();
   const entriesQ = useEntries(month);

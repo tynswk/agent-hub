@@ -117,7 +117,7 @@ PCのファイルは読み取り専用。iOSではPDF・画像・Markdown・コ�
 - `plugins/withUnifiedWindowControls.js` が生成された `SceneDelegate.swift` に `preferredWindowingControlStyle(for:)`（`.unified`）を差し込む。
 - `modules/window-controls`（ローカル Expo モジュール）が信号機の占める左幅 `left` と領域の下端 `top` を測り、`useWindowControlsInset()` で JS に渡す。信号機が無い環境は 0。
 - ヘッダ（`ScreenShell`・`ViewerHeader`・`pc-viewer`）は `left > 0` のとき左パディングに足し、縦中心を信号機に合わせる。
-- ネイティブ依存が増えたので `runtimeVersion` は "2"。
+- ネイティブ依存が増えたので `runtimeVersion` は "3"（複数ウインドウ対応でネイティブビューを追加）。
 
 ## レイアウト段階（iPad アダプティブ）
 

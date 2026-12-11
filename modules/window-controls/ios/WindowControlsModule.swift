@@ -2,63 +2,27 @@ import ExpoModulesCore
 import UIKit
 
 // iPadOS 26 のウインドウ操作ボタン（信号機）が占める領域を測って JS へ渡す。
-// ウインドウ全体に透明なプローブビューを敷き、レイアウトが変わるたびに測り直す。
+// ネイティブビュー（WindowControlsProbeView）を JS 側のルートに敷き、
+// そのビューが属するウインドウごとに測る（複数ウインドウでも各ウインドウの値になる）。
 public class WindowControlsModule: Module {
-  private var probe: WindowControlsProbe?
-  private var last: [String: Double] = ["left": 0, "top": 0]
-  private var observer: NSObjectProtocol?
-
   public func definition() -> ModuleDefinition {
     Name("WindowControls")
 
-    Events("onChange")
-
-    Function("getInsets") { () -> [String: Double] in
-      return self.last
+    View(WindowControlsProbeView.self) {
+      Events("onChange")
     }
-
-    OnCreate {
-      DispatchQueue.main.async { self.install() }
-      self.observer = NotificationCenter.default.addObserver(
-        forName: UIScene.didActivateNotification, object: nil, queue: .main
-      ) { [weak self] _ in self?.install() }
-    }
-
-    OnDestroy {
-      if let observer = self.observer {
-        NotificationCenter.default.removeObserver(observer)
-      }
-      self.probe?.removeFromSuperview()
-      self.probe = nil
-    }
-  }
-
-  private func install() {
-    guard probe == nil || probe?.superview == nil else { return }
-    let window = UIApplication.shared.connectedScenes
-      .compactMap { $0 as? UIWindowScene }
-      .flatMap { $0.windows }
-      .first { $0.isKeyWindow }
-    guard let window else { return }
-    let view = WindowControlsProbe(frame: window.bounds)
-    view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-    view.isUserInteractionEnabled = false
-    view.backgroundColor = .clear
-    view.onMeasure = { [weak self] insets in self?.update(insets) }
-    window.addSubview(view)
-    probe = view
-    view.measure()
-  }
-
-  private func update(_ insets: [String: Double]) {
-    guard insets != last else { return }
-    last = insets
-    sendEvent("onChange", insets)
   }
 }
 
-final class WindowControlsProbe: UIView {
-  var onMeasure: (([String: Double]) -> Void)?
+final class WindowControlsProbeView: ExpoView {
+  let onChange = EventDispatcher()
+  private var last: [String: Double]?
+
+  required init(appContext: AppContext? = nil) {
+    super.init(appContext: appContext)
+    isUserInteractionEnabled = false
+    backgroundColor = .clear
+  }
 
   override func layoutSubviews() {
     super.layoutSubviews()
@@ -67,6 +31,11 @@ final class WindowControlsProbe: UIView {
 
   override func safeAreaInsetsDidChange() {
     super.safeAreaInsetsDidChange()
+    measure()
+  }
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
     measure()
   }
 
@@ -80,6 +49,9 @@ final class WindowControlsProbe: UIView {
       // 信号機の領域の下端（ウインドウ上端からの距離）。縦中心合わせに使う。
       top = left > 0 ? max(0, Double(vertical.minY)) : 0
     }
-    onMeasure?(["left": left.rounded(), "top": top.rounded()])
+    let insets = ["left": left.rounded(), "top": top.rounded()]
+    guard insets != last else { return }
+    last = insets
+    onChange(insets)
   }
 }
