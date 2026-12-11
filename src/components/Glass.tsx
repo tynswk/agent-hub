@@ -36,7 +36,8 @@ export function Glass({ style, radius, blur, fill, border, interactive = false, 
         isInteractive={interactive}
         tintColor={tint}
         colorScheme={t.dark ? 'dark' : 'light'}
-        style={[base, { borderColor: 'transparent' }, style]}
+        // 押したときに膨らむ反応を切らないよう、ガラスでは overflow を戻す
+        style={[base, { borderColor: 'transparent', overflow: 'visible' }, style]}
         {...rest}
       >
         {children}
