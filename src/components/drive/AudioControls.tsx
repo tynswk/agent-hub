@@ -7,6 +7,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { GestureDetector, useSimultaneousGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { BouncePress } from '@/components/BouncePress';
 import { Press } from '@/components/Press';
 import {
   AB_MIN,
@@ -137,21 +138,38 @@ export function LoopButton({ size = 44 }: { size?: number }) {
   const t = useTheme();
   const m = media.useStore();
   return (
-    <Press
-      mode="dim"
-      onPress={() => {
-        Haptics.selectionAsync();
-        setLoop(!media.get().loop);
-      }}
+    <BouncePress
+      onPress={() => setLoop(!media.get().loop)}
       onLongPress={() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         enterAbEdit();
       }}
-      style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center' }}
+      style={{ width: size, height: size, borderRadius: size / 2 }}
       accessibilityLabel="ループ"
     >
       <Repeat size={size * 0.5} color={m.loop ? t.fresh : t.ink2} strokeWidth={m.loop ? 2.2 : 1.8} />
-    </Press>
+    </BouncePress>
+  );
+}
+
+// A-B：タップで区間編集の入／切（区間がなければ今の位置から作る）、長押しで区間を消す
+export function AbButton({ size = 44 }: { size?: number }) {
+  const t = useTheme();
+  const m = media.useStore();
+  const on = !!m.ab;
+  return (
+    <BouncePress
+      onPress={() => (media.get().abEdit ? exitAbEdit() : enterAbEdit())}
+      onLongPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        setAb(null);
+        exitAbEdit();
+      }}
+      style={{ width: size, height: size, borderRadius: size / 2 }}
+      accessibilityLabel="区間 A-B"
+    >
+      <Text style={{ color: on ? t.fresh : t.ink2, fontSize: size * 0.32, fontWeight: '800' }}>A–B</Text>
+    </BouncePress>
   );
 }
 
@@ -221,7 +239,7 @@ const TICKS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 const THUMB = 26;
 
 const rateFrac = (r: number) => (r - R_MIN) / (R_MAX - R_MIN);
-const fmtRate = (r: number) => `${+r.toFixed(2)}×`;
+export const fmtRate = (r: number) => `${+r.toFixed(2)}×`;
 
 function tickHaptic() {
   Haptics.selectionAsync();
@@ -230,7 +248,7 @@ function commitRate(r: number) {
   setRate(r);
 }
 
-export function SpeedSlider() {
+export function SpeedSlider({ showValue = true }: { showValue?: boolean }) {
   const t = useTheme();
   const m = media.useStore();
   const [w, setW] = useState(1);
@@ -288,7 +306,7 @@ export function SpeedSlider() {
 
   return (
     <View style={{ gap: 6 }}>
-      <Text style={[styles.rateText, { color: t.ink }]}>{fmtRate(m.rate)}</Text>
+      {showValue ? <Text style={[styles.rateText, { color: t.ink }]}>{fmtRate(m.rate)}</Text> : null}
       <GestureDetector gesture={gesture}>
         <View
           onLayout={(e) => {

@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react';
 import { Platform, useColorScheme } from 'react-native';
 
 // dots-pwa-shared/tokens.css の値。アクセントは fresh（琥珀）1色だけ。
@@ -43,8 +44,13 @@ export const darkTheme = {
 
 export type Theme = typeof lightTheme | typeof darkTheme;
 
+// 常に暗い面（再生カード）の中では true にして、中の部品を暗色テーマで描く
+export const ForceDarkCtx = createContext(false);
+
 export function useTheme(): Theme & { dark: boolean } {
-  const dark = useColorScheme() !== 'light';
+  const forced = useContext(ForceDarkCtx);
+  const scheme = useColorScheme();
+  const dark = forced || scheme !== 'light';
   return { ...(dark ? darkTheme : lightTheme), dark };
 }
 

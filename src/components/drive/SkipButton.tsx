@@ -4,7 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { RotateCcw, RotateCw } from 'lucide-react-native';
 import { Alert, Platform, StyleSheet, Text, View } from 'react-native';
 import { GlassMenu } from '@/components/GlassMenu';
-import { Press } from '@/components/Press';
+import { BouncePress } from '@/components/BouncePress';
 import { setSkip, skipBy, skipStore } from '@/lib/drive/media';
 import { useTheme } from '@/theme';
 
@@ -40,20 +40,19 @@ export function SkipButton({ dir, size = 44, icon = 26 }: { dir: 'back' | 'fwd';
     ...PRESETS.map((n) => ({ key: String(n), label: `${n}秒`, onSelect: () => setSkip(dir, n) })),
     { key: 'custom', label: '指定…', onSelect: () => askCustom(dir) },
   ];
-  const go = () => {
-    Haptics.selectionAsync();
-    skipBy(sign * skipStore.get()[dir]);
-  };
+  const go = () => skipBy(sign * skipStore.get()[dir]);
   return (
     <GlassMenu
       items={items}
       selectedKey={String(sec)}
-      onPrimaryAction={go}
+      onPrimaryAction={() => {
+        Haptics.selectionAsync();
+        go();
+      }}
       style={{ width: size, height: size }}
     >
       {(open) => (
-        <Press
-          mode="dim"
+        <BouncePress
           onPress={go}
           onLongPress={open}
           style={[styles.btn, { width: size, height: size, borderRadius: size / 2 }]}
@@ -65,7 +64,7 @@ export function SkipButton({ dir, size = 44, icon = 26 }: { dir: 'back' | 'fwd';
               {sec}
             </Text>
           </View>
-        </Press>
+        </BouncePress>
       )}
     </GlassMenu>
   );
