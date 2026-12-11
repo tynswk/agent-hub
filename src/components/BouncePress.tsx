@@ -5,12 +5,13 @@ import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-nat
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 
 // 押下の反応の値（実機で詰めるときはここだけ触る）
+// Reanimated 4 は mass 省略時の既定が 4 なので必ず mass: 1 を明示する
 export const BOUNCE = {
-  // 押した瞬間：振動せずスッと凹む（臨界減衰）
+  // 押した瞬間：振動せずスッと凹む（臨界減衰・mass 1）
   pressScale: 0.86,
-  pressSpring: { damping: 48, stiffness: 600 },
-  // 離したとき：1回だけ 1.055 付近まで膨らんで、振動せずピタッと 1 へ戻る（臨界減衰＋初速）
-  releaseSpring: { damping: 41, stiffness: 420 },
+  pressSpring: { damping: 48, stiffness: 600, mass: 1 },
+  // 離したとき：1回だけ 1.055 付近まで膨らんで、振動せずピタッと 1 へ戻る（臨界減衰・mass 1＋初速）
+  releaseSpring: { damping: 41, stiffness: 420, mass: 1 },
   releaseVelocity: 8.5,
   // 後ろの丸いハイライト
   highlight: 'rgba(255,255,255,0.12)',

@@ -62,7 +62,8 @@ function rubber(over: number, limit: number) {
   if (over <= 0) return 0;
   return (over * 0.55 * limit) / (limit + 0.55 * over);
 }
-const OVER_SPRING = { damping: 32, stiffness: 380 };
+// Reanimated 4 は mass 省略時の既定が 4 なので mass: 1 を明示（臨界減衰 ζ=1.0 で突き抜けゼロ）
+const OVER_SPRING = { damping: 39, stiffness: 380, mass: 1 };
 
 // 共通部品：同じ要素が ミニの位置・大きさ → カードの位置・大きさ へ動く（基準はカードでの大きさ）
 // ワークレット内から非ワークレット関数を呼ばないよう、位置オフセットはすべて数値で渡す
@@ -108,6 +109,8 @@ export function MiniPlayer() {
   const dragDir = useSharedValue(0);
   // ミニバー自体のタップ押下スケール（押すと軽く凹み、離すと1回だけ弾んで戻る）
   const barScale = useSharedValue(1);
+  // 展開カードの dragPan が onDeactivate 前に中断されたかを判別するフラグ
+  const cardDragging = useSharedValue(false);
 
   const isVideo = !!f && f.mimeType.startsWith('video/');
   const split = width >= 600;
@@ -134,10 +137,8 @@ export function MiniPlayer() {
     if (open) {
       wasOpen.current = true;
       dy.set(0);
-      barScale.set(1);
-      // すでにラバーバンド超過（p > 1）から離した場合はバネで 1 へ戻す
-      if (p.get() > 1) p.set(withSpring(1, OVER_SPRING));
-      else p.set(withTiming(1, TIMING));
+      // miniPan の超過戻り（p > 1）が走っているときはバネを上書きしない
+      if (p.get() < 1) p.set(withTiming(1, TIMING));
     } else if (wasOpen.current) {
       wasOpen.current = false;
       p.set(
@@ -147,7 +148,7 @@ export function MiniPlayer() {
         }),
       );
     }
-  }, [open, p, dy, barScale]);
+  }, [open, p, dy]);
 
   const fid = f?.id;
   useEffect(() => {
@@ -253,6 +254,7 @@ export function MiniPlayer() {
     failOffsetX: [-24, 24],
     onUpdate: (e) => {
       'worklet';
+      cardDragging.set(true);
       if (e.translationY < 0) {
         p.set(1 + rubber(-e.translationY / DRAG_RANGE, 0.35));
       } else {
@@ -261,13 +263,18 @@ export function MiniPlayer() {
     },
     onDeactivate: (e) => {
       'worklet';
+      cardDragging.set(false);
       if (e.translationY > SWIPE_CLOSE || e.velocityY > 800) scheduleOnRN(closeCard);
       else if (p.get() > 1) p.set(withSpring(1, OVER_SPRING));
       else p.set(withTiming(1, TIMING));
     },
     onFinalize: () => {
       'worklet';
-      if (p.get() > 1) p.set(withSpring(1, OVER_SPRING));
+      if (cardDragging.get()) {
+        cardDragging.set(false);
+        if (p.get() > 1) p.set(withSpring(1, OVER_SPRING));
+        else p.set(withTiming(1, TIMING));
+      }
     },
   });
 
@@ -390,7 +397,7 @@ export function MiniPlayer() {
               barScale.set(withSpring(0.97, BOUNCE.pressSpring));
             }}
             onPressOut={() => {
-              barScale.set(withSpring(1, { ...BOUNCE.releaseSpring, velocity: 1.6 }));
+              barScale.set(withSpring(1, { ...BOUNCE.releaseSpring, velocity: 1.8 }));
             }}
             onPress={expand}
             accessibilityLabel="プレーヤーを開く"
