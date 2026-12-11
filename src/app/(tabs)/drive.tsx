@@ -16,7 +16,7 @@ import { ScreenShell } from '@/components/ScreenShell';
 import { toast } from '@/components/Toast';
 import { findByPath, getMeta } from '@/lib/drive/api';
 import { authStore, login } from '@/lib/drive/auth';
-import { driveLogout, driveUi, initDriveUi } from '@/lib/drive/data';
+import { driveUi, initDriveUi } from '@/lib/drive/data';
 import { useFileOpeners } from '@/lib/drive/open';
 import { useLayoutClass } from '@/lib/layout';
 import { fileLocation, pcTree } from '@/lib/pcTree';
@@ -141,12 +141,11 @@ function DriveMenu({ mode }: { mode: 'recent' | 'tree' }) {
       items={[
         { key: 'recent', label: '最近の項目', onSelect: () => driveUi.set({ mode: 'recent' }) },
         { key: 'tree', label: 'ツリー', onSelect: () => driveUi.set({ mode: 'tree' }) },
-        { key: 'logout', label: 'ログアウト', danger: true, onSelect: () => void driveLogout() },
       ]}
       width={190}
     >
       {(open) => (
-        <Press mode="dim" onPress={open} style={styles.menu} accessibilityRole="button" accessibilityLabel="Google Driveの表示とアカウント">
+        <Press mode="dim" onPress={open} style={styles.menu} accessibilityRole="button" accessibilityLabel="Google Driveの表示">
           <Text style={[styles.loginText, { color: t.ink }]}>{mode === 'recent' ? '最近の項目' : 'ツリー'}</Text>
           <ChevronDown size={16} color={t.ink2} />
         </Press>
