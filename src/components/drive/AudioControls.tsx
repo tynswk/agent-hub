@@ -30,10 +30,22 @@ export function SeekBar() {
   const [w, setW] = useState(1);
   const drag = useRef<{ which: 'a' | 'b'; x0: number; v0: number } | null>(null);
   const dur = m.duration;
-  const frac = dur > 0 ? Math.min(1, m.time / dur) : 0;
   const px = (sec: number) => (dur > 0 ? (sec / dur) * w : 0);
-  const seek = (x: number) => {
-    if (dur > 0) seekTo((Math.max(0, Math.min(w, x)) / w) * dur);
+  // Apple Music と同じ相対シーク：タップした位置へは飛ばず、指を動かした分だけ進める・戻す。
+  // つまんでいる間はバーを太くし、位置と時刻だけ先に動かして、離したときに一度だけシークする
+  const scrub = useRef<{ x0: number; t0: number; t: number } | null>(null);
+  const [scrubT, setScrubT] = useState<number | null>(null);
+  const scrubTo = (pageX: number) => {
+    const s = scrub.current;
+    if (!s || dur <= 0) return;
+    s.t = Math.max(0, Math.min(dur, s.t0 + ((pageX - s.x0) / w) * dur));
+    setScrubT(s.t);
+  };
+  const endScrub = () => {
+    const s = scrub.current;
+    scrub.current = null;
+    setScrubT(null);
+    if (s && s.t !== s.t0) seekTo(s.t);
   };
   const moveHandle = (pageX: number) => {
     const d = drag.current;
@@ -61,17 +73,26 @@ export function SeekBar() {
     },
   });
   const ab = m.ab;
+  const shownT = scrubT ?? m.time;
+  const frac = dur > 0 ? Math.min(1, shownT / dur) : 0;
+  const thick = scrubT !== null;
   return (
     <View>
       <View
         onLayout={(e) => setW(e.nativeEvent.layout.width)}
         onStartShouldSetResponder={() => true}
         onResponderTerminationRequest={() => false}
-        onResponderGrant={(e) => seek(e.nativeEvent.locationX)}
-        onResponderMove={(e) => seek(e.nativeEvent.locationX)}
+        onResponderGrant={(e) => {
+          const t0 = media.get().time;
+          scrub.current = { x0: e.nativeEvent.pageX, t0, t: t0 };
+          setScrubT(media.get().time);
+        }}
+        onResponderMove={(e) => scrubTo(e.nativeEvent.pageX)}
+        onResponderRelease={endScrub}
+        onResponderTerminate={endScrub}
         style={{ height: 40, justifyContent: 'center' }}
       >
-        <View style={[styles.track, { backgroundColor: t.line }]}>
+        <View style={[styles.track, { backgroundColor: t.line }, thick && styles.trackThick]}>
           {ab ? (
             <View
               style={{
@@ -85,7 +106,7 @@ export function SeekBar() {
               }}
             />
           ) : null}
-          <View style={{ width: `${frac * 100}%`, height: 4, borderRadius: 2, backgroundColor: t.fresh }} />
+          <View style={{ width: `${frac * 100}%`, height: thick ? 10 : 4, borderRadius: thick ? 5 : 2, backgroundColor: t.fresh }} />
         </View>
         {m.abEdit && ab ? (
           <>
@@ -104,7 +125,7 @@ export function SeekBar() {
         ) : null}
       </View>
       <View style={styles.times}>
-        <Text style={[styles.time, { color: t.ink2 }]}>{mmss(m.time)}</Text>
+        <Text style={[styles.time, { color: thick ? t.ink : t.ink2 }]}>{mmss(shownT)}</Text>
         <Text style={[styles.time, { color: t.ink2 }]}>{mmss(m.duration)}</Text>
       </View>
     </View>
@@ -299,6 +320,7 @@ export function SpeedSlider() {
 
 const styles = StyleSheet.create({
   track: { height: 4, borderRadius: 2, overflow: 'hidden' },
+  trackThick: { height: 10, borderRadius: 5 },
   handle: { position: 'absolute', top: 0, bottom: 0, width: HANDLE_W, alignItems: 'center', justifyContent: 'center' },
   grip: { width: 4, height: 28, borderRadius: 2 },
   hl: { position: 'absolute', top: -2, fontSize: 11, fontWeight: '800' },
