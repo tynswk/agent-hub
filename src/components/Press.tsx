@@ -5,8 +5,8 @@ import { PRESS_DARK, PRESS_LIGHT, useTheme } from '@/theme';
 type Props = Omit<PressableProps, 'style' | 'children'> & {
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
-  // 'bg'：面（行など）を押している間だけ暗く。'dim'：ボタンを少し薄く。
-  mode?: 'bg' | 'dim';
+  // 'bg'：面（行など）を押している間だけ暗く。'dim'：ボタンを少し薄く。'none'：何もしない（ガラスの反応に任せる）。
+  mode?: 'bg' | 'dim' | 'none';
 };
 
 // iOS 流の押下ハイライト。波紋（リップル）は使わない。

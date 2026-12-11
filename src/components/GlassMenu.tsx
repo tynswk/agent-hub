@@ -1,4 +1,3 @@
-import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { Check } from 'lucide-react-native';
 import {
@@ -22,6 +21,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { Glass, liquidGlass } from '@/components/Glass';
 import { Press } from '@/components/Press';
 import { useTheme } from '@/theme';
 import { useWindowSize } from '@/lib/layout';
@@ -203,11 +203,11 @@ export function GlassMenu({
           <Animated.View
             style={[
               styles.menu,
-              { left, top, width, borderColor: t.glassBrd, backgroundColor: t.paper2, transformOrigin: origin },
+              { left, top, width, borderColor: liquidGlass ? 'transparent' : t.glassBrd, backgroundColor: liquidGlass ? undefined : t.paper2, transformOrigin: origin },
               animStyle,
             ]}
           >
-            <BlurView intensity={80} tint={t.blurTint} style={StyleSheet.absoluteFill} />
+            <Glass radius={14} border={false} blur={80} style={StyleSheet.absoluteFill} />
             <View style={{ padding: 4 }}>
               {items.map((it) => (
                 <Press

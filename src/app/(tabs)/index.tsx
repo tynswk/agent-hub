@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ElevatedApprovalBar, ElevatedSecretButton } from '@/components/ElevatedApprovalBar';
 import { LimitRing } from '@/components/LimitRing';
 import { Loader } from '@/components/Loader';
+import { GlassButton } from '@/components/Glass';
 import { Press } from '@/components/Press';
 import { NewSessionFields, useNewSession } from '@/components/NewSessionForm';
 import { ScreenShell } from '@/components/ScreenShell';
@@ -157,19 +158,22 @@ function SessionSide() {
         <NewSessionFields s={form} />
       </ScrollView>
       {/* 開始ボタンは右列の右下に浮かせて固定（ピルバーと縦中心を揃える） */}
-      <Press
-        mode="dim"
+      <GlassButton
+        radius={START_D / 2}
+        fill={t.fresh}
+        border={false}
+        tint={t.fresh}
         disabled={!!starting}
         onPress={start}
         style={[
           styles.start,
           styles.startFloat,
-          { bottom: Math.max(insets.bottom - 6, 12) + (BAR_H - START_D) / 2, backgroundColor: t.fresh, opacity: starting ? 0.5 : 1 },
+          { bottom: Math.max(insets.bottom - 6, 12) + (BAR_H - START_D) / 2, opacity: starting ? 0.5 : 1 },
         ]}
         accessibilityLabel="セッションを開始"
       >
         <Play size={20} color="#000" fill="#000" style={{ marginLeft: 2 }} />
-      </Press>
+      </GlassButton>
     </ScreenShell>
   );
 }
@@ -253,15 +257,16 @@ export default function SessionsScreen() {
   const rightActions = (
     <View style={styles.rightRow}>
       <ElevatedSecretButton />
-      <Press
-        mode="dim"
+      <GlassButton
+        radius={18}
+        fill={t.field}
         disabled={!!starting}
         onPress={() => router.push('/session-new')}
-        style={[styles.plus, { borderColor: t.glassBrd, backgroundColor: t.field, opacity: starting ? 0.5 : 1 }]}
+        style={[styles.plus, { opacity: starting ? 0.5 : 1 }]}
         accessibilityLabel="新規セッション"
       >
         <Plus size={21} color={t.ink} />
-      </Press>
+      </GlassButton>
     </View>
   );
 
@@ -390,7 +395,7 @@ const styles = StyleSheet.create({
   split: { flex: 1, flexDirection: 'row' },
   main: { flex: 1, minWidth: 0 },
   side: { borderLeftWidth: StyleSheet.hairlineWidth },
-  start: { width: START_D, height: START_D, borderRadius: START_D / 2, alignItems: 'center', justifyContent: 'center' },
+  start: { width: START_D, height: START_D, borderRadius: START_D / 2 },
   startFloat: {
     position: 'absolute',
     right: 16,
@@ -400,7 +405,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
   },
   rightRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  plus: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  plus: { width: 36, height: 36, borderRadius: 18 },
   lims: { flex: 1, flexDirection: 'row', gap: 18, marginRight: 8, alignSelf: 'stretch' },
   lim: { alignItems: 'center', justifyContent: 'center', gap: 1, minWidth: 44 },
   credit: { height: 22, lineHeight: 22, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },

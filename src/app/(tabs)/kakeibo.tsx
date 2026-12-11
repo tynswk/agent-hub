@@ -7,6 +7,7 @@ import { AppState, RefreshControl, ScrollView, StyleSheet, Text, View } from 're
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CatBand, Calendar, DayBars, aggregate } from '@/components/KakeiboCharts';
 import { Loader } from '@/components/Loader';
+import { GlassButton } from '@/components/Glass';
 import { Press } from '@/components/Press';
 import { ScreenShell } from '@/components/ScreenShell';
 import { Skeleton, SkeletonGate, SkeletonText } from '@/components/Skeleton';
@@ -257,27 +258,22 @@ export default function KakeiboScreen() {
     }
   };
 
-  const round = [styles.nbtn, { borderColor: t.glassBrd, backgroundColor: t.field }];
   const nav = (
     <View style={styles.nav}>
       {!isNow ? (
-        <Press
-          mode="dim"
-          style={[styles.thisM, { borderColor: t.glassBrd, backgroundColor: t.field }]}
-          onPress={() => go(monthNow())}
-        >
+        <GlassButton radius={17} fill={t.field} style={styles.thisM} innerStyle={styles.thisMIn} onPress={() => go(monthNow())}>
           <Text style={{ color: t.ink, fontSize: 12.5 }}>今月</Text>
-        </Press>
+        </GlassButton>
       ) : null}
-      <Press mode="dim" style={round} onPress={() => go(shiftMonth(month, -1))} accessibilityLabel="前の月">
+      <GlassButton radius={17} fill={t.field} style={styles.nbtn} onPress={() => go(shiftMonth(month, -1))} accessibilityLabel="前の月">
         <ChevronLeft size={19} color={t.ink} />
-      </Press>
+      </GlassButton>
       <Text style={[styles.mtitle, { color: t.ink }]} numberOfLines={1}>
         {vy}年{vm}月
       </Text>
-      <Press mode="dim" style={round} onPress={() => go(shiftMonth(month, 1))} accessibilityLabel="次の月">
+      <GlassButton radius={17} fill={t.field} style={styles.nbtn} onPress={() => go(shiftMonth(month, 1))} accessibilityLabel="次の月">
         <ChevronRight size={19} color={t.ink} />
-      </Press>
+      </GlassButton>
     </View>
   );
 
@@ -591,9 +587,6 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   mtitle: {
     fontSize: 15,
@@ -605,11 +598,8 @@ const styles = StyleSheet.create({
   thisM: {
     height: 34,
     borderRadius: 17,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
+  thisMIn: { paddingHorizontal: 12 },
   sumbar: {
     paddingHorizontal: 16,
     paddingTop: 12,

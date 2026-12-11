@@ -1,4 +1,3 @@
-import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { Film, Music, Pause, Play } from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
@@ -6,6 +5,7 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
+import { Glass, liquidGlass } from '@/components/Glass';
 import { SkipButton } from '@/components/drive/SkipButton';
 import { Press } from '@/components/Press';
 import { media, stopMedia, togglePlay } from '@/lib/drive/media';
@@ -74,10 +74,9 @@ export function MiniPlayer() {
       pointerEvents="box-none"
     >
       <GestureDetector gesture={pan}>
-        {/* 下のタブバー（PillTabBar）と同じ高さ・曲率・ブラー */}
-        <Animated.View style={[styles.bar, { width: w, height: BAR_H, borderColor: t.glassBrd }, slide]}>
-          <BlurView intensity={40} tint={t.blurTint} style={StyleSheet.absoluteFill} />
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: t.field }]} />
+        {/* 下のタブバー（PillTabBar）と同じ高さ・曲率・素材 */}
+        <Animated.View style={[styles.bar, { width: w, height: BAR_H, borderColor: liquidGlass ? 'transparent' : t.glassBrd }, slide]}>
+          <Glass radius={BAR_H / 2} border={false} blur={40} fill={t.field} style={StyleSheet.absoluteFill} />
           <Press
             onPress={() => {
               Haptics.selectionAsync();

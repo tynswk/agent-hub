@@ -6,9 +6,9 @@ import { Linking, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { offlineItem, useOfflineOn } from '@/components/drive/FileMenu';
 import { FileName } from '@/components/drive/parts';
+import { GlassButton } from '@/components/Glass';
 import { GlassMenu } from '@/components/GlassMenu';
 import { Loader } from '@/components/Loader';
-import { Press } from '@/components/Press';
 import { toast } from '@/components/Toast';
 import { type DFile, fullPath } from '@/lib/drive/api';
 import { canSave } from '@/lib/drive/offline';
@@ -72,36 +72,36 @@ export function ViewerHeader({
         { borderBottomColor: t.line, paddingTop: top, height: rowH },
         withControls && { paddingLeft: wc.left + 8 },
       ]}>
-      <Press mode="dim" onPress={onClose} style={styles.btn} accessibilityLabel="閉じる">
+      <GlassButton radius={22} border={false} onPress={onClose} style={styles.btn} accessibilityLabel="閉じる">
         <X size={21} color={t.ink} strokeWidth={2} />
-      </Press>
+      </GlassButton>
       <View style={styles.title}>
         <FileName name={file.name} style={{ color: t.ink, fontSize: 16, fontWeight: '700' }} />
       </View>
       {!edit?.editing && onExpand ? (
-        <Press mode="dim" onPress={onExpand} style={styles.btn} accessibilityLabel="全画面で開く">
+        <GlassButton radius={22} border={false} onPress={onExpand} style={styles.btn} accessibilityLabel="全画面で開く">
           <Maximize2 size={19} color={t.ink} strokeWidth={2} />
-        </Press>
+        </GlassButton>
       ) : null}
       {!edit?.editing && onFullscreen ? (
-        <Press mode="dim" onPress={onFullscreen} style={styles.btn} accessibilityLabel="フルスクリーン">
+        <GlassButton radius={22} border={false} onPress={onFullscreen} style={styles.btn} accessibilityLabel="フルスクリーン">
           <Maximize2 size={19} color={t.ink} strokeWidth={2} />
-        </Press>
+        </GlassButton>
       ) : null}
       {edit?.editing ? (
-        <Press mode="dim" onPress={edit.onCancel} style={styles.btn} accessibilityLabel="編集をやめる">
+        <GlassButton radius={22} border={false} onPress={edit.onCancel} style={styles.btn} accessibilityLabel="編集をやめる">
           <X size={20} color={t.ink2} strokeWidth={2} />
-        </Press>
+        </GlassButton>
       ) : null}
       {edit ? (
         edit.editing ? (
-          <Press mode="dim" onPress={edit.onSave} disabled={edit.busy} style={styles.btn} accessibilityLabel="保存">
+          <GlassButton radius={22} border={false} onPress={edit.onSave} disabled={edit.busy} style={styles.btn} accessibilityLabel="保存">
             {edit.busy ? <Loader size={20} color={t.fresh} /> : <Check size={22} color={t.fresh} strokeWidth={2.4} />}
-          </Press>
+          </GlassButton>
         ) : (
-          <Press mode="dim" onPress={edit.onEdit} style={styles.btn} accessibilityLabel="編集">
+          <GlassButton radius={22} border={false} onPress={edit.onEdit} style={styles.btn} accessibilityLabel="編集">
             <Pencil size={19} color={t.ink} strokeWidth={2} />
-          </Press>
+          </GlassButton>
         )
       ) : null}
       <GlassMenu
@@ -118,9 +118,9 @@ export function ViewerHeader({
         ]}
       >
         {(open) => (
-          <Press mode="dim" onPress={open} style={styles.btn} accessibilityLabel="その他">
+          <GlassButton radius={22} border={false} onPress={open} style={styles.btn} accessibilityLabel="その他">
             <Ellipsis size={22} color={t.ink} />
-          </Press>
+          </GlassButton>
         )}
       </GlassMenu>
     </View>
@@ -131,8 +131,9 @@ export function FullscreenExitButton({ onPress }: { onPress: () => void }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   return (
-    <Press
-      mode="dim"
+    <GlassButton
+      radius={20}
+      fill={t.glass}
       onPress={onPress}
       accessibilityLabel="フルスクリーンを終了"
       style={[
@@ -140,13 +141,11 @@ export function FullscreenExitButton({ onPress }: { onPress: () => void }) {
         {
           top: Math.max(insets.top, 12) + 8,
           right: Math.max(insets.right, 12) + 12,
-          backgroundColor: t.glass,
-          borderColor: t.glassBrd,
         },
       ]}
     >
       <Minimize2 size={18} color={t.ink} strokeWidth={2} />
-    </Press>
+    </GlassButton>
   );
 }
 
@@ -164,9 +163,5 @@ const styles = StyleSheet.create({
     zIndex: 20,
     width: 40,
     height: 40,
-    borderRadius: 20,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

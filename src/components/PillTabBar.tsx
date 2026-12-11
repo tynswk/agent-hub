@@ -1,5 +1,4 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { Folder, Terminal, Wallet } from 'lucide-react-native';
 import { Tabs } from 'expo-router';
@@ -19,6 +18,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
+import { Glass, liquidGlass } from '@/components/Glass';
 import { tabBoot } from '@/tabState';
 import { BAR_H, useTheme } from '@/theme';
 import { useWindowSize } from '@/lib/layout';
@@ -102,19 +102,9 @@ export function PillTabBar({ state, descriptors, navigateToTab }: BottomTabBarPr
     >
       <GestureDetector gesture={gesture}>
         <View
-          style={[styles.bar, { width: barW, height: BAR_H, borderColor: t.glassBrd }]}
+          style={[styles.bar, { width: barW, height: BAR_H, borderColor: liquidGlass ? 'transparent' : t.glassBrd }]}
         >
-          <BlurView
-            intensity={40}
-            tint={t.blurTint}
-            style={StyleSheet.absoluteFill}
-          />
-          <View
-            style={[
-              StyleSheet.absoluteFill,
-              { backgroundColor: t.field },
-            ]}
-          />
+          <Glass radius={BAR_H / 2} border={false} blur={40} fill={t.field} interactive style={StyleSheet.absoluteFill} />
           <Animated.View
             style={[
               styles.pill,

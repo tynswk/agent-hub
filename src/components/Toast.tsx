@@ -1,8 +1,8 @@
-import { BlurView } from 'expo-blur';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Glass, liquidGlass } from '@/components/Glass';
 import { useTheme } from '@/theme';
 
 type Listener = (msg: string) => void;
@@ -38,9 +38,8 @@ export function ToastHost() {
   const style = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
   return (
     <Animated.View pointerEvents="none" style={[styles.wrap, { top: insets.top + 8 }, style]}>
-      <View style={[styles.pill, { borderColor: t.glassBrd }]}>
-        <BlurView intensity={60} tint={t.blurTint} style={StyleSheet.absoluteFill} />
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: t.glass }]} />
+      <View style={[styles.pill, { borderColor: liquidGlass ? 'transparent' : t.glassBrd }]}>
+        <Glass radius={18} border={false} blur={60} fill={t.glass} style={StyleSheet.absoluteFill} />
         <Text style={[styles.text, { color: t.ink }]} numberOfLines={2}>
           {msg}
         </Text>

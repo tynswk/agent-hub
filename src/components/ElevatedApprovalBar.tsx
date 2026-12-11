@@ -6,6 +6,7 @@ import { Check, Copy, KeyRound, LogOut, ShieldAlert, Trash2, X } from 'lucide-re
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Modal, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Loader } from '@/components/Loader';
+import { GlassButton } from '@/components/Glass';
 import { Press } from '@/components/Press';
 import { toast } from '@/components/Toast';
 import {
@@ -93,21 +94,17 @@ export function ElevatedSecretButton() {
 
   return (
     <>
-      <Press
-        mode="dim"
+      <GlassButton
+        radius={16}
+        fill={t.field}
+        border={hasSecret ? t.fresh : t.glassBrd}
         onPress={handleOpen}
-        style={[
-          styles.keyBtn,
-          {
-            borderColor: hasSecret ? t.fresh : t.glassBrd,
-            backgroundColor: t.field,
-          },
-        ]}
+        style={styles.keyBtn}
         accessibilityRole="button"
         accessibilityLabel="管理者承認の署名鍵を設定"
       >
         <KeyRound size={16} color={hasSecret ? t.fresh : t.ink2} />
-      </Press>
+      </GlassButton>
 
       <Modal
         visible={open}
@@ -525,9 +522,6 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   modalBackdrop: {
     flex: 1,

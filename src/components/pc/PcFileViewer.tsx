@@ -9,7 +9,7 @@ import { FileName } from '@/components/drive/parts';
 import { Loader } from '@/components/Loader';
 import { PcPreview, PreviewStatus } from '@/components/pc/PcPreview';
 import { temporaryFile } from '@/components/pc/fileContent';
-import { Press } from '@/components/Press';
+import { GlassButton } from '@/components/Glass';
 import { API_BASE } from '@/lib/api';
 import { ago, fmtSize } from '@/lib/drive/util';
 import { useFileOpeners } from '@/lib/drive/open';
@@ -72,22 +72,22 @@ export function PcFileViewer({ root, path, name, size, t }: PcParams) {
   return <View style={[styles.flex, { backgroundColor: theme.paper, paddingBottom: embedded ? 0 : insets.bottom }]}>
     <View style={[styles.header, { paddingTop: top, minHeight: headerH, borderBottomColor: theme.line },
       withControls && { paddingLeft: wc.left + 8 }]}>
-      <Press mode="dim"
+      <GlassButton radius={22} border={false}
         onPress={() => embedded ? selectPreview(null) : router.canGoBack() ? router.back() : router.replace('/drive')}
         style={styles.button} accessibilityRole="button" accessibilityLabel="閉じる">
         <X size={21} color={theme.ink} />
-      </Press>
+      </GlassButton>
       <View style={styles.title}>
         <FileName name={fileName} style={{ color: theme.ink, fontSize: 16, fontWeight: '700' }} />
       </View>
-      {embedded && root && path ? <Press mode="dim" onPress={() => openPcFile({ root, path, name: fileName, size: length, t: modified > 0 ? modified : undefined }, true)}
+      {embedded && root && path ? <GlassButton radius={22} border={false} onPress={() => openPcFile({ root, path, name: fileName, size: length, t: modified > 0 ? modified : undefined }, true)}
         style={styles.button} accessibilityRole="button" accessibilityLabel="全画面で開く">
         <Maximize2 size={19} color={theme.ink} />
-      </Press> : null}
-      {Platform.OS === 'ios' && url ? <Press mode="dim" disabled={sharing} onPress={() => void share()}
+      </GlassButton> : null}
+      {Platform.OS === 'ios' && url ? <GlassButton radius={22} border={false} disabled={sharing} onPress={() => void share()}
         style={styles.button} accessibilityRole="button" accessibilityLabel="ファイルを保存・共有">
         {sharing ? <Loader size={20} /> : <ShareIcon size={20} color={theme.ink} />}
-      </Press> : null}
+      </GlassButton> : null}
     </View>
     {metadata ? <Text style={[styles.meta, { color: theme.ink2 }]}>{metadata}</Text> : null}
     {url ? <PcPreview key={attempt} url={url} name={fileName} size={length} retry={() => setAttempt(n => n + 1)} />
