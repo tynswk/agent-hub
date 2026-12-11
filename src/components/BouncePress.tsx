@@ -6,12 +6,12 @@ import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, w
 
 // 押下の反応の値（実機で詰めるときはここだけ触る）
 export const BOUNCE = {
-  // 押した瞬間：すぐ凹む
+  // 押した瞬間：振動せずスッと凹む（臨界減衰）
   pressScale: 0.86,
-  pressSpring: { damping: 18, stiffness: 600 },
-  // 離したとき：行き過ぎてから戻る（ぽよん）。rest へ戻る途中で releasePeak 付近まで膨らむ
-  releasePeak: 1.06,
-  releaseSpring: { damping: 8.5, stiffness: 350 },
+  pressSpring: { damping: 48, stiffness: 600 },
+  // 離したとき：1回だけ 1.055 付近まで膨らんで、振動せずピタッと 1 へ戻る（臨界減衰＋初速）
+  releaseSpring: { damping: 41, stiffness: 420 },
+  releaseVelocity: 8.5,
   // 後ろの丸いハイライト
   highlight: 'rgba(255,255,255,0.12)',
   highlightInMs: 80,
@@ -29,7 +29,7 @@ type Props = {
   children?: ReactNode;
 };
 
-// ミニバー・カードの丸ボタン用。押すと凹み、離すと弾んで戻る。暗くはしない。
+// ミニバー・カードの丸ボタン用。押すと凹み、離すと1回だけ弾んで戻る。暗くはしない。
 export function BouncePress({ style, onPress, onLongPress, accessibilityLabel, pulse, children }: Props) {
   const scale = useSharedValue(1);
   const hl = useSharedValue(0);
@@ -39,7 +39,7 @@ export function BouncePress({ style, onPress, onLongPress, accessibilityLabel, p
     scale.set(
       withSequence(
         withTiming(BOUNCE.pressScale, { duration: 70 }),
-        withSpring(1, { ...BOUNCE.releaseSpring, velocity: (BOUNCE.releasePeak - BOUNCE.pressScale) * 12 }),
+        withSpring(1, { ...BOUNCE.releaseSpring, velocity: BOUNCE.releaseVelocity }),
       ),
     );
   }, [pulse, hl, scale]);
@@ -54,8 +54,8 @@ export function BouncePress({ style, onPress, onLongPress, accessibilityLabel, p
       }}
       onPressOut={() => {
         hl.set(withTiming(0, { duration: BOUNCE.highlightOutMs }));
-        // 現在値から 1 へ。初速を付けて、行き過ぎ（releasePeak 付近）から戻す
-        scale.set(withSpring(1, { ...BOUNCE.releaseSpring, velocity: (BOUNCE.releasePeak - BOUNCE.pressScale) * 12 }));
+        // 臨界減衰＋初速で 1 回だけ膨らんで振動ゼロで戻る
+        scale.set(withSpring(1, { ...BOUNCE.releaseSpring, velocity: BOUNCE.releaseVelocity }));
       }}
       onPress={onPress}
       onLongPress={onLongPress}

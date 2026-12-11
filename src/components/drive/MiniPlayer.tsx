@@ -1,6 +1,5 @@
 'use no memo';
 import * as Haptics from 'expo-haptics';
-import { BlurView } from 'expo-blur';
 import { ChevronDown, Film, Music, Pause, Play } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -10,8 +9,6 @@ import Animated, {
   FadeIn,
   FadeOut,
   type SharedValue,
-  interpolateColor,
-  useAnimatedReaction,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -27,7 +24,7 @@ import { media, setRate, stopMedia, togglePlay } from '@/lib/drive/media';
 import { useFileOpeners } from '@/lib/drive/open';
 import { createStore } from '@/lib/kakeibo';
 import { useWindowId, useWindowSize } from '@/lib/layout';
-import { BAR_H, ForceDarkCtx, darkTheme, useTheme } from '@/theme';
+import { BAR_H, useTheme } from '@/theme';
 
 const SWIPE_CLOSE = 80;
 const DUR = 320;
@@ -46,8 +43,6 @@ const BOTTOM_PAD = 22;
 const EST_H = TAIL_Y + 52 + BOTTOM_PAD;
 const DRAG_RANGE = 260;
 const SPEEDS = [0.75, 0.9, 1, 1.1, 1.25];
-const CARD_BG = 'rgba(18,18,20,0.78)';
-const CARD_BRD = 'rgba(255,255,255,0.12)';
 
 // ウィンドウごとのカードの開閉
 const cardOpen = createStore({ ids: {} as Record<string, boolean> });
@@ -93,7 +88,6 @@ export function MiniPlayer() {
   const f = m.file;
   const open = !!cardOpen.useStore().ids[winId] && !!f;
   const [mounted, setMounted] = useState(false);
-  const [cardMode, setCardMode] = useState(false);
   const [speedOpen, setSpeedOpen] = useState(false);
   const [dirOf, setDirOf] = useState({ id: '', dir: '' });
 
@@ -138,12 +132,6 @@ export function MiniPlayer() {
       );
     }
   }, [open, p]);
-  useAnimatedReaction(
-    () => p.get() > 0.5,
-    (v, prev) => {
-      if (prev !== null && v !== prev) scheduleOnRN(setCardMode, v);
-    },
-  );
   const fid = f?.id;
   useEffect(() => {
     const cur = media.get().file;
@@ -201,7 +189,6 @@ export function MiniPlayer() {
   const wm = Math.min(width - 24, MINI_MAX_W);
   const wc = Math.min(CARD_MAX_W, width - 24);
   const bottom = Math.max(insets.bottom - 6, 12) + BAR_H + 10;
-  const miniBrd = liquidGlass ? 'rgba(255,255,255,0)' : t.glassBrd;
 
   const box = useAnimatedStyle(() => {
     const q = p.get();
@@ -209,14 +196,11 @@ export function MiniPlayer() {
       width: lerp(wm, wc, q),
       height: lerp(BAR_H, hc.get(), q),
       borderRadius: lerp(R_MINI, R_CARD, q),
-      borderColor: interpolateColor(q, [0, 1], [miniBrd, CARD_BRD]),
       opacity: 1 - Math.min(0.6, Math.abs(dx.get()) / 240),
       transform: [{ translateX: dx.get() }],
     };
   });
-  const miniBg = useAnimatedStyle(() => ({ opacity: 1 - clamp01(p.get() * 2.5) }));
-  const cardBg = useAnimatedStyle(() => ({ opacity: clamp01(p.get() * 2.5) }));
-  const dim = useAnimatedStyle(() => ({ opacity: p.get() * 0.42 }));
+  const dim = useAnimatedStyle(() => ({ opacity: p.get() * 0.28 }));
   const cardIn = useAnimatedStyle(() => {
     const k = clamp01((p.get() - 0.4) / 0.6);
     return { opacity: k, transform: [{ translateY: (1 - k) * 18 }] };
@@ -248,7 +232,6 @@ export function MiniPlayer() {
   if (!f || m.viewerOpen) return null;
   const Icon = isVideo ? Film : Music;
   const frac = m.duration > 0 ? Math.min(1, m.time / m.duration) : 0;
-  const ct = cardMode ? { ...darkTheme, dark: true } : t;
   const rateNow = m.rate;
 
   return (
@@ -263,153 +246,144 @@ export function MiniPlayer() {
       </Animated.View>
       <Animated.View style={[styles.wrap, { bottom }]} pointerEvents="box-none">
         <GestureDetector gesture={miniPan}>
-          <Animated.View style={[styles.box, box]}>
-            <ForceDarkCtx.Provider value={cardMode}>
-              <Animated.View style={[StyleSheet.absoluteFill, miniBg]} pointerEvents="none">
-                <Glass radius={R_MINI} border={false} blur={40} fill={t.field} style={StyleSheet.absoluteFill} />
-              </Animated.View>
-              {mounted ? (
-                <Animated.View style={[StyleSheet.absoluteFill, cardBg]} pointerEvents="none">
-                  <BlurView intensity={90} tint="dark" style={StyleSheet.absoluteFill} />
-                  <View style={[StyleSheet.absoluteFill, { backgroundColor: CARD_BG }]} />
-                </Animated.View>
-              ) : null}
+          <Animated.View style={[styles.box, { borderColor: liquidGlass ? 'transparent' : t.glassBrd }, box]}>
+            {/* ミニバーとカードで同じ1枚の純正 Liquid Glass をそのまま広げる */}
+            <Glass radius={mounted ? R_CARD : R_MINI} border={false} blur={40} fill={t.field} style={StyleSheet.absoluteFill} />
 
-              <Pressable
-                style={StyleSheet.absoluteFill}
-                pointerEvents={open ? 'none' : 'auto'}
-                onPress={() => {
-                  Haptics.selectionAsync();
-                  expand();
-                }}
-                accessibilityLabel={isVideo ? '全画面に戻る' : 'プレーヤーを開く'}
-              />
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              pointerEvents={open ? 'none' : 'auto'}
+              onPress={() => {
+                Haptics.selectionAsync();
+                expand();
+              }}
+              accessibilityLabel={isVideo ? '全画面に戻る' : 'プレーヤーを開く'}
+            />
 
-              {mounted ? (
-                <View pointerEvents={open ? 'box-none' : 'none'} style={[styles.cardLayer, { width: wc, marginLeft: -wc / 2 }]}>
-                  <GestureDetector gesture={dragPan}>
-                    <View style={styles.dragZone} />
-                  </GestureDetector>
-                  <Animated.View pointerEvents="box-none" style={[styles.abs, { top: 0, left: 0, right: 0, height: 84 }, cardIn]}>
-                    <View style={styles.grab} pointerEvents="none" />
-                    <Text
-                      pointerEvents="none"
-                      numberOfLines={1}
-                      style={[styles.folder, { color: ct.ink2, right: PAD + 44 + 10 }]}
-                    >
-                      {dirOf.id === f.id ? dirOf.dir : ''}
-                    </Text>
-                    <BouncePress
-                      onPress={closeCard}
-                      style={[styles.closeBtn, { backgroundColor: ct.field, borderColor: ct.glassBrd }]}
-                      accessibilityLabel="閉じる"
-                    >
-                      <ChevronDown size={22} color={ct.ink} strokeWidth={2} />
-                    </BouncePress>
-                  </Animated.View>
-                  <Animated.View style={[styles.abs, { top: 86, left: PAD, right: PAD }, cardIn]}>
-                    <SeekBar />
-                  </Animated.View>
-                  <Animated.View
-                    pointerEvents="box-none"
-                    style={[styles.abs, { top: TRANSPORT_CY - 22, left: wc / 2 - 148 - 22 }, cardIn]}
-                  >
-                    <LoopButton size={44} />
-                  </Animated.View>
-                  <Animated.View
-                    pointerEvents="box-none"
-                    style={[styles.abs, { top: TRANSPORT_CY - 22, left: wc / 2 + 148 - 22 }, cardIn]}
-                  >
-                    <AbButton size={44} />
-                  </Animated.View>
-                  <Animated.View
-                    style={[styles.abs, { top: TAIL_Y, left: PAD, right: PAD, gap: 10 }, cardIn]}
-                    onLayout={(e) => {
-                      const target = TAIL_Y + e.nativeEvent.layout.height + BOTTOM_PAD;
-                      if (!measured.current) {
-                        measured.current = true;
-                        hc.set(target);
-                      } else hc.set(withTiming(target, { duration: 180 }));
-                    }}
-                  >
-                    <AbEditBar />
-                    <View style={styles.speedRow}>
-                      <BouncePress
-                        onPress={() => setSpeedOpen((v) => !v)}
-                        style={[styles.rateBtn, { backgroundColor: speedOpen ? ct.freshBg : ct.field }]}
-                        accessibilityLabel="速度の細かい調整"
-                      >
-                        <Text style={[styles.rateTxt, { color: ct.ink }]}>{fmtRate(rateNow)}</Text>
-                      </BouncePress>
-                      {SPEEDS.map((v) => {
-                        const on = Math.abs(rateNow - v) < 0.001;
-                        return (
-                          <BouncePress
-                            key={v}
-                            onPress={() => setRate(v)}
-                            style={[styles.chip, { backgroundColor: on ? ct.freshBg : ct.field }]}
-                            accessibilityLabel={`速度 ${v}倍`}
-                          >
-                            <Text style={[styles.chipTxt, { color: on ? ct.fresh : ct.ink2 }]}>{v}</Text>
-                          </BouncePress>
-                        );
-                      })}
-                    </View>
-                    {speedOpen ? <SpeedSlider showValue={false} /> : null}
-                  </Animated.View>
-                </View>
-              ) : null}
-
-              {/* 共通部品：ミニとカードで同じ要素が動く */}
-              <Animated.View pointerEvents="none" style={[styles.abs, styles.thumbBox, { backgroundColor: ct.field }, thumbFly]}>
-                <Icon size={20} color={ct.fresh} strokeWidth={1.9} />
-              </Animated.View>
-              <Animated.View pointerEvents="none" style={[styles.abs, titleBox, styles.titleBox]}>
-                <Animated.Text numberOfLines={1} style={[styles.name, { color: ct.ink }, titleText]}>
-                  {f.name}
-                </Animated.Text>
-              </Animated.View>
-              <Animated.View style={[styles.abs, styles.sz56, backFly]}>
-                <SkipButton dir="back" size={56} icon={31} />
-              </Animated.View>
-              <Animated.View style={[styles.abs, styles.sz84, playFly]}>
-                <BouncePress
-                  onPress={togglePlay}
-                  style={styles.playBtn}
-                  accessibilityLabel={m.playing ? '一時停止' : '再生'}
-                >
-                  <Animated.View
+            {mounted ? (
+              <View pointerEvents={open ? 'box-none' : 'none'} style={[styles.cardLayer, { width: wc, marginLeft: -wc / 2 }]}>
+                <GestureDetector gesture={dragPan}>
+                  <View style={styles.dragZone} />
+                </GestureDetector>
+                <Animated.View pointerEvents="box-none" style={[styles.abs, { top: 0, left: 0, right: 0, height: 84 }, cardIn]}>
+                  <View style={[styles.grab, { backgroundColor: t.dark ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.22)' }]} pointerEvents="none" />
+                  <Text
                     pointerEvents="none"
-                    style={[StyleSheet.absoluteFill, styles.playFill, { backgroundColor: ct.freshBg }, playFill]}
-                  />
-                  {m.playing ? (
-                    <Pause size={44} color={ct.ink} fill={ct.ink} />
-                  ) : (
-                    <Play size={44} color={ct.ink} fill={ct.ink} style={{ marginLeft: 4 }} />
-                  )}
-                </BouncePress>
-              </Animated.View>
-              <Animated.View style={[styles.abs, styles.sz56, fwdFly]}>
-                <SkipButton dir="fwd" size={56} icon={31} />
-              </Animated.View>
+                    numberOfLines={1}
+                    style={[styles.folder, { color: t.ink2, right: PAD + 44 + 10 }]}
+                  >
+                    {dirOf.id === f.id ? dirOf.dir : ''}
+                  </Text>
+                  <BouncePress
+                    onPress={closeCard}
+                    style={[styles.closeBtn, { backgroundColor: t.field, borderColor: t.glassBrd }]}
+                    accessibilityLabel="閉じる"
+                  >
+                    <ChevronDown size={22} color={t.ink} strokeWidth={2} />
+                  </BouncePress>
+                </Animated.View>
+                <Animated.View style={[styles.abs, { top: 86, left: PAD, right: PAD }, cardIn]}>
+                  <SeekBar />
+                </Animated.View>
+                <Animated.View
+                  pointerEvents="box-none"
+                  style={[styles.abs, { top: TRANSPORT_CY - 22, left: wc / 2 - 148 - 22 }, cardIn]}
+                >
+                  <LoopButton size={44} />
+                </Animated.View>
+                <Animated.View
+                  pointerEvents="box-none"
+                  style={[styles.abs, { top: TRANSPORT_CY - 22, left: wc / 2 + 148 - 22 }, cardIn]}
+                >
+                  <AbButton size={44} />
+                </Animated.View>
+                <Animated.View
+                  style={[styles.abs, { top: TAIL_Y, left: PAD, right: PAD, gap: 10 }, cardIn]}
+                  onLayout={(e) => {
+                    const target = TAIL_Y + e.nativeEvent.layout.height + BOTTOM_PAD;
+                    if (!measured.current) {
+                      measured.current = true;
+                      hc.set(target);
+                    } else hc.set(withTiming(target, { duration: 180 }));
+                  }}
+                >
+                  <AbEditBar />
+                  <View style={styles.speedRow}>
+                    <BouncePress
+                      onPress={() => setSpeedOpen((v) => !v)}
+                      style={[styles.rateBtn, { backgroundColor: speedOpen ? t.freshBg : t.field }]}
+                      accessibilityLabel="速度の細かい調整"
+                    >
+                      <Text style={[styles.rateTxt, { color: t.ink }]}>{fmtRate(rateNow)}</Text>
+                    </BouncePress>
+                    {SPEEDS.map((v) => {
+                      const on = Math.abs(rateNow - v) < 0.001;
+                      return (
+                        <BouncePress
+                          key={v}
+                          onPress={() => setRate(v)}
+                          style={[styles.chip, { backgroundColor: on ? t.freshBg : t.field }]}
+                          accessibilityLabel={`速度 ${v}倍`}
+                        >
+                          <Text style={[styles.chipTxt, { color: on ? t.fresh : t.ink2 }]}>{v}</Text>
+                        </BouncePress>
+                      );
+                    })}
+                  </View>
+                  {speedOpen ? <SpeedSlider showValue={false} /> : null}
+                </Animated.View>
+              </View>
+            ) : null}
 
-              <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, progFade]}>
-                {m.ab && m.duration > 0 ? (
-                  <View
-                    style={[
-                      styles.prog,
-                      {
-                        left: `${(m.ab.a / m.duration) * 100}%`,
-                        width: `${((m.ab.b - m.ab.a) / m.duration) * 100}%`,
-                        backgroundColor: ct.fresh,
-                        opacity: m.loop ? 0.45 : 0.25,
-                      },
-                    ]}
-                  />
-                ) : null}
-                <View style={[styles.prog, { width: `${frac * 100}%`, backgroundColor: ct.fresh }]} />
-              </Animated.View>
-            </ForceDarkCtx.Provider>
+            {/* 共通部品：ミニとカードで同じ要素が動く */}
+            <Animated.View pointerEvents="none" style={[styles.abs, styles.thumbBox, { backgroundColor: t.field }, thumbFly]}>
+              <Icon size={20} color={t.fresh} strokeWidth={1.9} />
+            </Animated.View>
+            <Animated.View pointerEvents="none" style={[styles.abs, titleBox, styles.titleBox]}>
+              <Animated.Text numberOfLines={1} style={[styles.name, { color: t.ink }, titleText]}>
+                {f.name}
+              </Animated.Text>
+            </Animated.View>
+            <Animated.View style={[styles.abs, styles.sz56, backFly]}>
+              <SkipButton dir="back" size={56} icon={31} />
+            </Animated.View>
+            <Animated.View style={[styles.abs, styles.sz84, playFly]}>
+              <BouncePress
+                onPress={togglePlay}
+                style={styles.playBtn}
+                accessibilityLabel={m.playing ? '一時停止' : '再生'}
+              >
+                <Animated.View
+                  pointerEvents="none"
+                  style={[StyleSheet.absoluteFill, styles.playFill, { backgroundColor: t.freshBg }, playFill]}
+                />
+                {m.playing ? (
+                  <Pause size={44} color={t.ink} fill={t.ink} />
+                ) : (
+                  <Play size={44} color={t.ink} fill={t.ink} style={{ marginLeft: 4 }} />
+                )}
+              </BouncePress>
+            </Animated.View>
+            <Animated.View style={[styles.abs, styles.sz56, fwdFly]}>
+              <SkipButton dir="fwd" size={56} icon={31} />
+            </Animated.View>
+
+            <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, progFade]}>
+              {m.ab && m.duration > 0 ? (
+                <View
+                  style={[
+                    styles.prog,
+                    {
+                      left: `${(m.ab.a / m.duration) * 100}%`,
+                      width: `${((m.ab.b - m.ab.a) / m.duration) * 100}%`,
+                      backgroundColor: t.fresh,
+                      opacity: m.loop ? 0.45 : 0.25,
+                    },
+                  ]}
+                />
+              ) : null}
+              <View style={[styles.prog, { width: `${frac * 100}%`, backgroundColor: t.fresh }]} />
+            </Animated.View>
           </Animated.View>
         </GestureDetector>
       </Animated.View>
