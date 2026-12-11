@@ -32,7 +32,7 @@ export function UsagePanel() {
             <View style={styles.body}>
               {lq.isPending ? (
                 <SkeletonGate>
-                  <Skeleton width={72} height={72} radius={36} />
+                  <Skeleton width={RING} height={RING} radius={RING / 2} />
                   <View style={{ gap: 8 }}>
                     <SkeletonText style={styles.line} chars={7} />
                     <SkeletonText style={styles.line} chars={11} />
@@ -40,7 +40,7 @@ export function UsagePanel() {
                 </SkeletonGate>
               ) : (
                 <>
-                  <LimitRing value={v} size={72} stroke={7} font={19} />
+                  <LimitRing value={v} size={RING} stroke={5} font={14} />
                   <View style={styles.lines}>
                     <Text style={[styles.line, { color: t.ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
                       <Text style={{ color: t.ink2 }}>残り　</Text>
@@ -65,7 +65,7 @@ export function UsagePanel() {
             {cq.isPending ? (
               <SkeletonGate>
                 <View style={styles.credit}>
-                  <Skeleton width={96} height={30} />
+                  <Skeleton width={76} height={22} />
                 </View>
                 <SkeletonText style={styles.line} chars={11} />
               </SkeletonGate>
@@ -90,12 +90,14 @@ export function UsagePanel() {
   );
 }
 
+const RING = 52;
+
 const styles = StyleSheet.create({
-  card: { paddingHorizontal: 16, paddingVertical: 14, gap: 10, borderBottomWidth: StyleSheet.hairlineWidth },
+  card: { paddingHorizontal: 16, paddingVertical: 10, gap: 6, borderBottomWidth: StyleSheet.hairlineWidth },
   name: { fontSize: 13, fontWeight: '600' },
-  body: { flexDirection: 'row', alignItems: 'center', gap: 18, minHeight: 72 },
-  credit: { height: 36, justifyContent: 'center' },
-  amount: { fontSize: 30, lineHeight: 36, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  lines: { flex: 1, minWidth: 0, gap: 8 },
-  line: { fontSize: 14 },
+  body: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: RING },
+  credit: { height: 28, justifyContent: 'center' },
+  amount: { fontSize: 22, lineHeight: 28, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  lines: { flex: 1, minWidth: 0, gap: 4 },
+  line: { fontSize: 13 },
 });
