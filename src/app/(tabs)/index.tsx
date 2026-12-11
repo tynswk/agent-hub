@@ -404,7 +404,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },
   },
-  rightRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  rightRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   plus: { width: 36, height: 36, borderRadius: 18 },
   lims: { flex: 1, flexDirection: 'row', gap: 18, marginRight: 8, alignSelf: 'stretch' },
   lim: { alignItems: 'center', justifyContent: 'center', gap: 1, minWidth: 44 },

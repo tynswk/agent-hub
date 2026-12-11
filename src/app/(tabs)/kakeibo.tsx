@@ -582,7 +582,7 @@ const styles = StyleSheet.create({
   split: { flex: 1, flexDirection: 'row' },
   left: { minWidth: 0 },
   right: { flex: 1, minWidth: 0, borderLeftWidth: StyleSheet.hairlineWidth },
-  nav: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  nav: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   nbtn: {
     width: 34,
     height: 34,

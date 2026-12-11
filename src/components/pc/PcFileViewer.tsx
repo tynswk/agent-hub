@@ -97,7 +97,7 @@ export function PcFileViewer({ root, path, name, size, t }: PcParams) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, borderBottomWidth: StyleSheet.hairlineWidth },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   title: { flex: 1, minWidth: 0, paddingHorizontal: 6 },
   button: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
   meta: { fontSize: 13, paddingHorizontal: 16, paddingVertical: 8 },
