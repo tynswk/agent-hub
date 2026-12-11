@@ -90,5 +90,6 @@ export function GlassButton({ style, radius, fill, border, tint, innerStyle, chi
 
 const styles = StyleSheet.create({
   under: { zIndex: -1 },
-  btnInner: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 0 },
+  // 外側が alignItems: center でも幅が縮まないよう、外枠いっぱいに広げる
+  btnInner: { flex: 1, alignSelf: 'stretch', width: '100%', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 0 },
 });
