@@ -2,9 +2,9 @@
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect } from 'expo-router';
-import { ArrowDownToLine, ArrowUp, ChevronDown, Search, X } from 'lucide-react-native';
+import { ArrowDownToLine, ArrowUp, ChevronDown } from 'lucide-react-native';
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Platform, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
+import { AppState, Platform, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type OpenMenu, offlineItem, useFileMenu } from '@/components/drive/FileMenu';
@@ -166,11 +166,9 @@ export function RecentList({ onOpen }: { onOpen: (f: DFile) => void }) {
   );
 
   const items = useMemo<Item[]>(() => {
-    const q = ui.query.trim().toLowerCase();
     const out: Item[] = [];
     let g = '';
     for (const f of rs.items ?? []) {
-      if (q && !f.name.toLowerCase().includes(q)) continue;
       reg.set(f.id, f);
       const gg = groupOf(f.t);
       if (gg !== g) {
@@ -181,7 +179,7 @@ export function RecentList({ onOpen }: { onOpen: (f: DFile) => void }) {
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rs.items, ui.query, tick]);
+  }, [rs.items, tick]);
 
   const scopeItems = [...pins, ALL].map((o) => ({
     key: o,
@@ -197,24 +195,6 @@ export function RecentList({ onOpen }: { onOpen: (f: DFile) => void }) {
 
   const header = (
     <View style={styles.controls}>
-      <View style={[styles.search, { backgroundColor: t.field, borderColor: t.glassBrd }]}>
-        <Search size={17} color={t.ink2} />
-        <TextInput
-          value={ui.query}
-          onChangeText={(v) => driveUi.set({ query: v })}
-          autoCapitalize="none"
-          autoCorrect={false}
-          returnKeyType="search"
-          accessibilityLabel="ファイル名で検索"
-          style={[styles.input, { color: t.ink }]}
-          selectionColor={t.fresh}
-        />
-        {ui.query ? (
-          <Press mode="dim" onPress={() => driveUi.set({ query: '' })} style={styles.clear} accessibilityLabel="消去">
-            <X size={16} color={t.ink2} />
-          </Press>
-        ) : null}
-      </View>
       <GlassMenu items={scopeItems} selectedKey={ui.scope} width={250}>
         {(open) => (
           <Press
@@ -295,28 +275,16 @@ export function RecentList({ onOpen }: { onOpen: (f: DFile) => void }) {
 
 const styles = StyleSheet.create({
   controls: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingBottom: 6 },
-  search: {
-    flex: 1,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingLeft: 12,
-    gap: 7,
-  },
-  input: { flex: 1, minWidth: 0, fontSize: 15.5, paddingVertical: 0, height: 38 },
-  clear: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
   scope: {
-    height: 38,
-    borderRadius: 19,
+    height: 36,
+    borderRadius: 18,
     borderWidth: 1,
     paddingLeft: 13,
     paddingRight: 9,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    maxWidth: 170,
+    maxWidth: 220,
   },
   scopeText: { fontSize: 14, fontWeight: '600', flexShrink: 1 },
   group: { fontSize: 12.5, fontWeight: '700', paddingHorizontal: 18, paddingTop: 14, paddingBottom: 4 },

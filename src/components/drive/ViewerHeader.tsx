@@ -1,6 +1,6 @@
 'use no memo';
 import * as Clipboard from 'expo-clipboard';
-import { Check, Ellipsis, Maximize2, Minimize2, Pencil, X } from 'lucide-react-native';
+import { Check, Ellipsis, Maximize2, Minimize2, Pencil, Search, X } from 'lucide-react-native';
 import { useContext } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -29,6 +29,8 @@ export function ViewerHeader({
   edit,
   onFullscreen,
   onExpand,
+  onSearch,
+  searchActive,
 }: {
   file: DFile;
   onClose: () => void;
@@ -36,6 +38,8 @@ export function ViewerHeader({
   onFullscreen?: () => void;
   // 右ペインの中：従来の全画面表示へ
   onExpand?: () => void;
+  onSearch?: () => void;
+  searchActive?: boolean;
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
@@ -78,6 +82,17 @@ export function ViewerHeader({
       <View style={styles.title}>
         <FileName name={file.name} style={{ color: t.ink, fontSize: 16, fontWeight: '700' }} />
       </View>
+      {!edit?.editing && onSearch ? (
+        <GlassButton
+          radius={22}
+          border={false}
+          onPress={onSearch}
+          style={styles.btn}
+          accessibilityLabel={searchActive ? '検索を閉じる' : 'ファイル内を検索'}
+        >
+          <Search size={19} color={searchActive ? t.fresh : t.ink} strokeWidth={2} />
+        </GlassButton>
+      ) : null}
       {!edit?.editing && onExpand ? (
         <GlassButton radius={22} border={false} onPress={onExpand} style={styles.btn} accessibilityLabel="全画面で開く">
           <Maximize2 size={19} color={t.ink} strokeWidth={2} />

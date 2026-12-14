@@ -2,15 +2,15 @@
 import { useEvent } from 'expo';
 import { Image } from 'expo-image';
 import { VideoView, useVideoPlayer } from 'expo-video';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, View, type TextStyle } from 'react-native';
-import Markdown, { Renderer } from 'react-native-marked';
+import { useEffect, useMemo, useState } from 'react';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
+import { MdView } from '@/components/drive/MdView';
 import { RawText } from '@/components/drive/RawText';
 import { Press } from '@/components/Press';
 import { BodySkeleton } from '@/components/Skeleton';
 import { getHubAuthHeaders } from '@/lib/hubAuth';
-import { MONO, useTheme } from '@/theme';
+import { useTheme } from '@/theme';
 import { previewKind, readPcText, temporaryFile, TEXT_LIMIT, TEXT_LIMIT_MESSAGE } from './fileContent';
 
 export function PreviewStatus({ message, retry }: { message?: string; retry?: () => void }) {
@@ -26,18 +26,21 @@ export function PreviewStatus({ message, retry }: { message?: string; retry?: ()
   );
 }
 
-// Markdownの外部画像・リンクを端末で取得せず、ラベルだけを描画する。
-class LocalMarkdownRenderer extends Renderer {
-  link(children: string | ReactNode[], _href: string, styles?: TextStyle) {
-    return this.html(children, styles);
-  }
-  image(_uri: string, alt?: string) { return this.text(alt || '画像'); }
-  linkImage(_href: string, uri: string, alt?: string) { return this.image(uri, alt); }
-}
-
-function TextPreview({ url, markdown, retry }: { url: string; markdown: boolean; retry: () => void }) {
-  const t = useTheme();
-  const renderer = useMemo(() => new LocalMarkdownRenderer(), []);
+function TextPreview({
+  url,
+  markdown,
+  retry,
+  searchQuery,
+  searchIndex,
+  onMatchCount,
+}: {
+  url: string;
+  markdown: boolean;
+  retry: () => void;
+  searchQuery?: string;
+  searchIndex?: number;
+  onMatchCount?: (count: number) => void;
+}) {
   const [body, setBody] = useState<string>();
   const [error, setError] = useState('');
   useEffect(() => {
@@ -53,11 +56,27 @@ function TextPreview({ url, markdown, retry }: { url: string; markdown: boolean;
   if (body == null) return <PreviewStatus />;
   if (!body) return <PreviewStatus message="空のファイルです" />;
   // 長いMarkdownは段落をまとめて仮想化する既存のテキスト表示へ渡す。
-  if (!markdown || body.length > 100_000) return <RawText text={body} bottom={24} />;
-  return <Markdown value={body} renderer={renderer}
-    theme={{ colors: { code: t.paper2, link: t.ink, text: t.ink, border: t.line } }}
-    styles={{ text: { color: t.ink, fontSize: 16, lineHeight: 25 }, codeText: { fontFamily: MONO, color: t.ink } }}
-    flatListProps={{ contentContainerStyle: { padding: 16 } }} />;
+  if (!markdown || body.length > 100_000) {
+    return (
+      <RawText
+        text={body}
+        bottom={24}
+        searchQuery={searchQuery}
+        searchIndex={searchIndex}
+        onMatchCount={onMatchCount}
+      />
+    );
+  }
+  return (
+    <MdView
+      text={body}
+      localOnly
+      bottom={24}
+      searchQuery={searchQuery}
+      searchIndex={searchIndex}
+      onMatchCount={onMatchCount}
+    />
+  );
 }
 
 function PdfPreview({ url, retry }: { url: string; retry: () => void }) {
@@ -130,7 +149,23 @@ function MediaPreview({ url, retry }: { url: string; retry: () => void }) {
   return <VideoView player={player} nativeControls contentFit="contain" style={styles.flex} />;
 }
 
-export function PcPreview({ url, name, size, retry }: { url: string; name: string; size?: number; retry: () => void }) {
+export function PcPreview({
+  url,
+  name,
+  size,
+  retry,
+  searchQuery,
+  searchIndex,
+  onMatchCount,
+}: {
+  url: string;
+  name: string;
+  size?: number;
+  retry: () => void;
+  searchQuery?: string;
+  searchIndex?: number;
+  onMatchCount?: (count: number) => void;
+}) {
   const kind = previewKind(name);
   switch (kind) {
     case 'pdf': return Platform.OS === 'ios' ? <PdfPreview url={url} retry={retry} /> : <PreviewStatus message="PDFの表示はiOSに対応しています" />;
@@ -141,7 +176,16 @@ export function PcPreview({ url, name, size, retry }: { url: string; name: strin
     case 'code':
     case 'md': return size != null && size > TEXT_LIMIT
       ? <PreviewStatus message={TEXT_LIMIT_MESSAGE} />
-      : <TextPreview url={url} markdown={kind === 'md'} retry={retry} />;
+      : (
+        <TextPreview
+          url={url}
+          markdown={kind === 'md'}
+          retry={retry}
+          searchQuery={searchQuery}
+          searchIndex={searchIndex}
+          onMatchCount={onMatchCount}
+        />
+      );
     default: return <PreviewStatus message="この形式はプレビューできません" />;
   }
 }

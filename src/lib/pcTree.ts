@@ -6,9 +6,24 @@ import { createStore } from '@/lib/kakeibo';
 export type PcFolder = { root: string; path: string };
 export type PcPin = PcFolder & { name: string };
 export type PcEntry = { name: string; path: string; dir: boolean; size: number; t: number };
+export type PcSearchEntry = PcEntry & { root: string; rootName: string };
+export type PcSearchResult = { entries: PcSearchEntry[]; truncated: boolean };
 export const pcKey = ({ root, path }: PcFolder) => JSON.stringify([root, path]);
 export const fileLocation = createStore({ place: 'google' as 'google' | 'pc' | 'offline' });
 export const pcTree = createStore({ open: [] as PcFolder[], pins: [] as PcPin[], target: null as PcFolder | null });
+
+export async function searchPcFiles(
+  q: string,
+  scope?: { root: string; path?: string } | null,
+  signal?: AbortSignal,
+): Promise<PcSearchResult> {
+  const params = new URLSearchParams({ q });
+  if (scope?.root) {
+    params.set('root', scope.root);
+    if (scope.path) params.set('path', scope.path);
+  }
+  return apiGet<PcSearchResult>(`/api/files/search?${params.toString()}`, { signal });
+}
 
 export const rootsQuery = {
   queryKey: ['pcFiles', 'roots'],

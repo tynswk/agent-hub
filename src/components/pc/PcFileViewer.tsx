@@ -1,14 +1,15 @@
 'use no memo';
 // 自宅PCのファイルのビューア。全画面ルート（/pc-viewer）と、ファイルタブの右ペインの両方で使う
 import { router } from 'expo-router';
-import { Maximize2, Share as ShareIcon, X } from 'lucide-react-native';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { Maximize2, Search, Share as ShareIcon, X } from 'lucide-react-native';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Alert, Platform, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { InFileSearchBar } from '@/components/drive/InFileSearchBar';
 import { FileName } from '@/components/drive/parts';
 import { Loader } from '@/components/Loader';
 import { PcPreview, PreviewStatus } from '@/components/pc/PcPreview';
-import { temporaryFile } from '@/components/pc/fileContent';
+import { previewKind, temporaryFile } from '@/components/pc/fileContent';
 import { GlassButton } from '@/components/Glass';
 import { API_BASE } from '@/lib/api';
 import { ago, fmtSize } from '@/lib/drive/util';
@@ -29,6 +30,10 @@ export function PcFileViewer({ root, path, name, size, t }: PcParams) {
   const withControls = wc.active;
   const [attempt, setAttempt] = useState(0);
   const [sharing, setSharing] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchIndex, setSearchIndex] = useState(0);
+  const [matchCount, setMatchCount] = useState(0);
   const shareRequest = useRef<AbortController | null>(null);
   useEffect(() => () => { shareRequest.current?.abort(); }, []);
 
@@ -38,6 +43,16 @@ export function PcFileViewer({ root, path, name, size, t }: PcParams) {
   const url = root && path && (Platform.OS === 'web' || API_BASE)
     ? `${API_BASE}/api/files/content?root=${encodeURIComponent(root)}&path=${encodeURIComponent(path)}`
     : '';
+  const kind = previewKind(fileName);
+  const canSearch = !!url && (kind === 'md' || kind === 'code' || kind === 'html');
+  const handleMatchCount = useCallback((n: number) => {
+    setMatchCount(n);
+    setSearchIndex((cur) => (n === 0 ? 0 : Math.min(cur, n - 1)));
+  }, []);
+  const stepMatch = (delta: number) => {
+    if (matchCount <= 0) return;
+    setSearchIndex((cur) => (cur + delta + matchCount) % matchCount);
+  };
   const top = insets.top;
   // 右ペインの中は、左のヘッダ（ScreenShell）と高さを揃える
   const base = embedded ? HEADER_H : 52;
@@ -80,6 +95,17 @@ export function PcFileViewer({ root, path, name, size, t }: PcParams) {
       <View style={styles.title}>
         <FileName name={fileName} style={{ color: theme.ink, fontSize: 16, fontWeight: '700' }} />
       </View>
+      {canSearch ? <GlassButton radius={22} border={false} onPress={() => {
+        setSearching((v) => {
+          if (v) {
+            setSearchQuery('');
+            setSearchIndex(0);
+          }
+          return !v;
+        });
+      }} style={styles.button} accessibilityRole="button" accessibilityLabel={searching ? '検索を閉じる' : 'ファイル内を検索'}>
+        <Search size={19} color={searching ? theme.fresh : theme.ink} />
+      </GlassButton> : null}
       {embedded && root && path ? <GlassButton radius={22} border={false} onPress={() => openPcFile({ root, path, name: fileName, size: length, t: modified > 0 ? modified : undefined }, true)}
         style={styles.button} accessibilityRole="button" accessibilityLabel="全画面で開く">
         <Maximize2 size={19} color={theme.ink} />
@@ -89,9 +115,37 @@ export function PcFileViewer({ root, path, name, size, t }: PcParams) {
         {sharing ? <Loader size={20} /> : <ShareIcon size={20} color={theme.ink} />}
       </GlassButton> : null}
     </View>
+    {searching && canSearch ? (
+      <InFileSearchBar
+        query={searchQuery}
+        onChangeQuery={(q) => {
+          setSearchQuery(q);
+          setSearchIndex(0);
+        }}
+        total={matchCount}
+        current={searchIndex}
+        onPrev={() => stepMatch(-1)}
+        onNext={() => stepMatch(1)}
+        onClose={() => {
+          setSearching(false);
+          setSearchQuery('');
+          setSearchIndex(0);
+        }}
+      />
+    ) : null}
     {metadata ? <Text style={[styles.meta, { color: theme.ink2 }]}>{metadata}</Text> : null}
-    {url ? <PcPreview key={attempt} url={url} name={fileName} size={length} retry={() => setAttempt(n => n + 1)} />
-      : <PreviewStatus message="ファイルの場所を確認できませんでした" />}
+    {url ? (
+      <PcPreview
+        key={attempt}
+        url={url}
+        name={fileName}
+        size={length}
+        retry={() => setAttempt(n => n + 1)}
+        searchQuery={searching ? searchQuery : ''}
+        searchIndex={searchIndex}
+        onMatchCount={handleMatchCount}
+      />
+    ) : <PreviewStatus message="ファイルの場所を確認できませんでした" />}
   </View>;
 }
 

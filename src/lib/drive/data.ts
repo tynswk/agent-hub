@@ -4,6 +4,7 @@ import { toast } from '@/components/Toast';
 import {
   type DFile,
   type Kids,
+  ancestorIds,
   getRootId,
   listChildren,
   listRecent,
@@ -105,11 +106,43 @@ const recentMem = new Map<string, DFile[]>();
 export const recentStore = createStore({ items: null as DFile[] | null, pending: 0, loading: false });
 let seq = 0;
 
-async function scopeId(scope: string) {
+export async function scopeId(scope: string) {
   if (scope === ALL) return null;
   const id = await resolvePath(scope);
   if (!id) throw new Error('範囲のフォルダが見つかりません: ' + scope);
   return id;
+}
+
+// 検索結果のフォルダをツリーで開いて展開する
+export async function revealDriveFolder(folder: DFile) {
+  const ancestors = await ancestorIds(folder);
+  const toOpen = [...ancestors.reverse(), folder.id];
+  const cur = new Set(treeStore.get().open);
+  for (const id of toOpen) cur.add(id);
+  treeStore.set({ open: [...cur] });
+  driveUi.set({ mode: 'tree' });
+  const rid = await getRootId();
+  void loadKids(rid);
+  for (const id of toOpen) void loadKids(id);
+}
+
+// 手元キャッシュ（最近＋展開済みツリー）からファイル名で即時一致を拾う
+export function searchLocalDrive(query: string): DFile[] {
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!terms.length) return [];
+  const seen = new Map<string, DFile>();
+  const sc = driveUi.get().scope;
+  for (const f of recentMem.get(sc) ?? []) seen.set(f.id, f);
+  for (const k of Object.values(treeStore.get().kids)) {
+    for (const f of k.folders) if (!seen.has(f.id)) seen.set(f.id, f);
+    for (const f of k.files) if (!seen.has(f.id)) seen.set(f.id, f);
+  }
+  const out: DFile[] = [];
+  for (const f of seen.values()) {
+    const hay = `${f.name} ${f.path ?? ''}`.toLowerCase();
+    if (terms.every((t) => hay.includes(t))) out.push(f);
+  }
+  return out.sort((a, b) => b.t - a.t).slice(0, 60);
 }
 
 // 保存してある前回の一覧を先に出し、裏で取り直して差し替える

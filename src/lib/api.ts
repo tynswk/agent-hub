@@ -28,7 +28,7 @@ async function parse<T>(r: Response): Promise<T> {
   return d as T;
 }
 
-export async function apiGet<T>(path: string): Promise<T> {
+export async function apiGet<T>(path: string, init?: { signal?: AbortSignal }): Promise<T> {
   const mockJob = path.match(/^\/api\/kakeibo\/receipts\/(mock_[^/]+)$/);
   if (process.env.EXPO_PUBLIC_MOCK_WRITES === '1' && mockJob) {
     const m = require('@/lib/apiMock') as typeof import('@/lib/apiMock');
@@ -39,6 +39,7 @@ export async function apiGet<T>(path: string): Promise<T> {
   const r = await fetch(API_BASE + path, {
     headers: getHubAuthHeaders(),
     credentials: 'same-origin',
+    signal: init?.signal,
   });
   const d = await parse<T>(r);
   if (process.env.EXPO_PUBLIC_MOCK_WRITES === '1') {

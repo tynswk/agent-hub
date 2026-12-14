@@ -161,6 +161,11 @@ export async function parentDirs(f: DFile) {
   const p = (await fullPath(f)).split('/');
   return p.slice(1, -1);
 }
+export async function ancestorIds(f: DFile): Promise<string[]> {
+  await getRootId();
+  await resolveAncestors([f]);
+  return chainOf(f).filter((id) => id !== rootId);
+}
 
 /* ===== パス → フォルダID（ピン留め用） ===== */
 const qName = (s: string) => s.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
@@ -259,6 +264,50 @@ export async function listChildren(folderId: string): Promise<Kids> {
     f.parents = [folderId];
   });
   return { folders, files };
+}
+
+/* ===== 検索 ===== */
+// Drive API v3 でファイル・フォルダを検索する。スペース区切り AND。fullText=true で本文も対象。
+export async function searchDrive(
+  query: string,
+  scopeId: string | null,
+  { fullText = false, signal, maxPages = 2 }: { fullText?: boolean; signal?: AbortSignal; maxPages?: number } = {},
+): Promise<DFile[]> {
+  const terms = query.trim().split(/\s+/).filter(Boolean);
+  if (!terms.length) return [];
+  await getRootId();
+  const conds = terms.map((term) => {
+    const esc = qName(term);
+    return fullText ? `(name contains '${esc}' or fullText contains '${esc}')` : `name contains '${esc}'`;
+  });
+  const q = `trashed=false and ${conds.join(' and ')}`;
+  const out: DFile[] = [];
+  let tok: string | undefined;
+  for (let p = 0; p < maxPages; p++) {
+    const params: Record<string, string> = {
+      q,
+      orderBy: 'modifiedTime desc',
+      pageSize: '60',
+      fields: `nextPageToken,files(${FIELDS})`,
+    };
+    if (tok) params.pageToken = tok;
+    const d = await api<{ files: Raw[]; nextPageToken?: string }>('files?' + new URLSearchParams(params), { signal });
+    if (signal?.aborted) return out;
+    const fs = d.files.map(norm);
+    await resolveAncestors(fs);
+    if (signal?.aborted) return out;
+    for (const f of fs) {
+      const c = chainOf(f);
+      if (scopeId && !c.includes(scopeId)) continue;
+      if (c.some((id) => EXCLUDE.has(dirs.get(id)?.name ?? ''))) continue;
+      if (f.mimeType === FOLDER && EXCLUDE.has(f.name)) continue;
+      f.path = relPath(c, scopeId);
+      out.push(f);
+    }
+    tok = d.nextPageToken;
+    if (out.length >= 60 || !tok) break;
+  }
+  return out;
 }
 
 /* ===== ファイル ===== */

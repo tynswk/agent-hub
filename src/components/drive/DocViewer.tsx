@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
+import { InFileSearchBar } from '@/components/drive/InFileSearchBar';
 import { MdView, isRel } from '@/components/drive/MdView';
 import { MergeModal, type MergeAction, type MergeState } from '@/components/drive/MergeModal';
 import { RawText } from '@/components/drive/RawText';
@@ -53,6 +54,10 @@ export function DocViewer({ file, kind }: { file: DFile; kind: K }) {
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [merge, setMerge] = useState<MergeState | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchIndex, setSearchIndex] = useState(0);
+  const [matchCount, setMatchCount] = useState(0);
   const notified = useRef<string | null>(null);
   const loadingRef = useRef(false);
 
@@ -168,6 +173,7 @@ export function DocViewer({ file, kind }: { file: DFile; kind: K }) {
     if (editingRef.current || text == null || loadingRef.current) return;
     editingRef.current = true;
     setFullscreen(false);
+    setSearching(false);
     editBase.current = text;
     editV.current = ver.current;
     setDraft(text);
@@ -298,6 +304,17 @@ export function DocViewer({ file, kind }: { file: DFile; kind: K }) {
         ];
   const fr = freshness(f.t);
 
+  const canSearch = text != null && !editing && (kind !== 'html' || mode === 'raw');
+  const activeQuery = searching && canSearch ? searchQuery : '';
+  const handleMatchCount = useCallback((n: number) => {
+    setMatchCount(n);
+    setSearchIndex((cur) => (n === 0 ? 0 : Math.min(cur, n - 1)));
+  }, []);
+  const stepMatch = (delta: number) => {
+    if (matchCount <= 0) return;
+    setSearchIndex((cur) => (cur + delta + matchCount) % matchCount);
+  };
+
   let body;
   if (editing) {
     body = (
@@ -320,7 +337,16 @@ export function DocViewer({ file, kind }: { file: DFile; kind: K }) {
   } else if (text == null) {
     body = <BodySkeleton />;
   } else if (kind === 'md' && mode === 'view') {
-    body = <MdView text={text} onRelLink={followLink} bottom={bottom} />;
+    body = (
+      <MdView
+        text={text}
+        onRelLink={followLink}
+        bottom={bottom}
+        searchQuery={activeQuery}
+        searchIndex={searchIndex}
+        onMatchCount={handleMatchCount}
+      />
+    );
   } else if (kind === 'html' && mode === 'view') {
     body = (
       <WebView
@@ -335,7 +361,15 @@ export function DocViewer({ file, kind }: { file: DFile; kind: K }) {
       />
     );
   } else {
-    body = <RawText text={text} bottom={bottom} />;
+    body = (
+      <RawText
+        text={text}
+        bottom={bottom}
+        searchQuery={activeQuery}
+        searchIndex={searchIndex}
+        onMatchCount={handleMatchCount}
+      />
+    );
   }
 
   const fs = fullscreen && !editing;
@@ -349,12 +383,44 @@ export function DocViewer({ file, kind }: { file: DFile; kind: K }) {
             onClose={close}
             onFullscreen={text != null && !embedded ? () => setFullscreen(true) : undefined}
             onExpand={embedded ? () => openViewer(file, true) : undefined}
+            onSearch={
+              canSearch
+                ? () => {
+                    setSearching((v) => {
+                      if (v) {
+                        setSearchQuery('');
+                        setSearchIndex(0);
+                      }
+                      return !v;
+                    });
+                  }
+                : undefined
+            }
+            searchActive={searching && canSearch}
             edit={
               editable && text != null
                 ? { editing, busy: saving, onEdit: enterEdit, onSave: () => void saveEdit(), onCancel: cancelEdit }
                 : undefined
             }
           />
+          {searching && canSearch ? (
+            <InFileSearchBar
+              query={searchQuery}
+              onChangeQuery={(q) => {
+                setSearchQuery(q);
+                setSearchIndex(0);
+              }}
+              total={matchCount}
+              current={searchIndex}
+              onPrev={() => stepMatch(-1)}
+              onNext={() => stepMatch(1)}
+              onClose={() => {
+                setSearching(false);
+                setSearchQuery('');
+                setSearchIndex(0);
+              }}
+            />
+          ) : null}
           {!editing ? (
             <View style={styles.sub}>
               <Text style={[styles.meta, { color: fr === 'fresh' ? t.fresh : t.ink2 }]} numberOfLines={1}>

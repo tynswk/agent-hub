@@ -1,14 +1,16 @@
 'use no memo';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronDown } from 'lucide-react-native';
+import { ChevronDown, Search, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FileSearch } from '@/components/drive/FileSearch';
 import { OfflineList } from '@/components/drive/OfflineList';
 import { PreviewPane } from '@/components/drive/PreviewPane';
 import { FileListSkeleton, RecentList } from '@/components/drive/RecentList';
 import { PcTreeList } from '@/components/drive/PcTreeList';
 import { TreeList } from '@/components/drive/TreeList';
+import { GlassButton } from '@/components/Glass';
 import { GlassMenu } from '@/components/GlassMenu';
 import { Loader } from '@/components/Loader';
 import { Press } from '@/components/Press';
@@ -58,6 +60,7 @@ export default function DriveScreen() {
   const ui = driveUi.useStore();
   const params = useLocalSearchParams<{ id?: string; path?: string; pcRoot?: string; pcPath?: string }>();
   const { place } = fileLocation.useStore();
+  const [searching, setSearching] = useState(false);
 
   useEffect(() => {
     void initDriveUi({ keepPlace: !!(params.id || params.path || params.pcRoot) });
@@ -98,6 +101,8 @@ export default function DriveScreen() {
     { key: 'pc', label: '自宅PC' },
     ...(Platform.OS === 'web' ? [] : [{ key: 'offline' as const, label: 'オフライン' }]),
   ];
+  const canSearch = place !== 'google' || auth.status === 'in';
+  const showSearch = searching && canSearch;
   const locationName = places.find((p) => p.key === place)?.label ?? 'Google Drive';
   const shell = (
     <ScreenShell
@@ -113,9 +118,28 @@ export default function DriveScreen() {
           )}
         </GlassMenu>
       }
-      right={place === 'google' && auth.status === 'in' ? <DriveMenu mode={ui.mode} /> : undefined}
+      right={
+        canSearch ? (
+          <View style={styles.rightRow}>
+            {!showSearch && place === 'google' && auth.status === 'in' ? <DriveMenu mode={ui.mode} /> : null}
+            <GlassButton
+              radius={20}
+              border={false}
+              onPress={() => {
+                if (showSearch) driveUi.set({ query: '' });
+                setSearching((v) => !v);
+              }}
+              style={styles.searchBtn}
+              accessibilityLabel={showSearch ? '検索を閉じる' : 'ファイルを検索'}
+            >
+              {showSearch ? <X size={20} color={t.ink} strokeWidth={2} /> : <Search size={19} color={t.ink} strokeWidth={2} />}
+            </GlassButton>
+          </View>
+        ) : undefined
+      }
     >
       {!ui.ready ? null
+        : showSearch ? <FileSearch onOpen={openFile} onClose={() => setSearching(false)} />
         : place === 'pc' ? <PcTreeList />
         : place === 'offline' ? <OfflineList />
         : auth.status === 'out' ? <LoginView />
@@ -172,4 +196,6 @@ const styles = StyleSheet.create({
   loginText: { fontSize: 16, fontWeight: '600' },
   menu: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5 },
   place: { fontSize: 20, fontWeight: '700' },
+  rightRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  searchBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
 });
