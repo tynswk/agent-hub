@@ -20,7 +20,7 @@ const K_REFRESH = 'dv_refresh_token';
 const K_ACCESS = 'dv_access_token';
 const K_EXP = 'dv_access_exp';
 // ログアウトで消す端末キャッシュ（ピン留め dv_pins・範囲 dv_scope は残す）
-const CACHE_PREFIXES = ['dv_r:', 'dv_k:', 'dv_dirs', 'dv_root', 'dv_paths', 'dv_bodies'];
+const CACHE_PREFIXES = ['dv_relative:', 'dv_r:', 'dv_k:', 'dv_dirs', 'dv_root', 'dv_paths', 'dv_bodies'];
 
 export const authStore = createStore({ status: 'loading' as 'loading' | 'out' | 'in' });
 

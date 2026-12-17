@@ -14,7 +14,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { WebView } from 'react-native-webview';
+import { HtmlDocument } from './HtmlDocument';
 import { InFileSearchBar } from '@/components/drive/InFileSearchBar';
 import { MdView, isRel } from '@/components/drive/MdView';
 import { MergeModal, type MergeAction, type MergeState } from '@/components/drive/MergeModal';
@@ -363,16 +363,7 @@ export function DocViewer({ file, kind }: { file: DFile; kind: K }) {
     );
   } else if (kind === 'html' && mode === 'view') {
     body = (
-      <WebView
-        source={{ html: text, baseUrl: 'about:blank' }}
-        originWhitelist={['*']}
-        javaScriptEnabled
-        domStorageEnabled={false}
-        allowFileAccess={false}
-        setSupportMultipleWindows={false}
-        onShouldStartLoadWithRequest={(r) => r.url === 'about:blank' || r.url.startsWith('about:') || r.url.startsWith('data:')}
-        style={{ flex: 1, backgroundColor: 'transparent' }}
-      />
+      <HtmlDocument key={file.id} file={file} text={text} />
     );
   } else {
     body = (
