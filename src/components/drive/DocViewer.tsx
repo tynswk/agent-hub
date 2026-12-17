@@ -42,6 +42,7 @@ export function DocViewer({ file, kind }: { file: DFile; kind: K }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const [f, setF] = useState(file);
+  const [transfer, setTransfer] = useState('端末の保存内容を確認中…');
   const [text, setText] = useState<string | null>(null);
   const ver = useRef<string | null>(null);
   const [mode, setMode] = useState<'view' | 'raw'>('view');
@@ -119,7 +120,14 @@ export function DocViewer({ file, kind }: { file: DFile; kind: K }) {
       }
       applyMeta(m);
       if (shown && cached && cached.version === m.version) return;
-      const body = await fetchText(file.id);
+      const expected = Number(m.size || file.size || 0);
+      setTransfer(expected ? '読み込み中　0%　/　' + fmtSize(expected) : '読み込み中…');
+      const body = await fetchText(file.id, (loaded, reported) => {
+        const total = reported || expected;
+        setTransfer(total > 0
+          ? '読み込み中　' + Math.min(100, Math.floor(loaded * 100 / total)) + '%　' + fmtSize(loaded) + ' / ' + fmtSize(total)
+          : '読み込み中　' + fmtSize(loaded));
+      });
       void putBodyText(file.id, m.version, body);
       void putOfflineText(file.id, m.version, body);
       if (editingRef.current) {
@@ -130,6 +138,7 @@ export function DocViewer({ file, kind }: { file: DFile; kind: K }) {
       setText(body);
       ver.current = m.version;
     } catch (e) {
+      setTransfer('読み込みに失敗しました');
       console.warn('load', e);
       toast('読み込めませんでした');
     } finally {
@@ -335,7 +344,12 @@ export function DocViewer({ file, kind }: { file: DFile; kind: K }) {
       </KeyboardAvoidingView>
     );
   } else if (text == null) {
-    body = <BodySkeleton />;
+    body = (
+      <View style={{ flex: 1 }}>
+        <Text accessibilityLiveRegion="polite" style={{ color: t.ink2, padding: 16 }}>{transfer}</Text>
+        <BodySkeleton />
+      </View>
+    );
   } else if (kind === 'md' && mode === 'view') {
     body = (
       <MdView

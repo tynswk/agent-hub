@@ -50,7 +50,7 @@ const TEXT_EXT = new Set(
     ' ',
   ),
 );
-export const TEXT_MAX = 10 * 1048576;
+
 
 export function kindOf(f: Pick<DFile, 'name' | 'mimeType' | 'size'>): Kind {
   const mime = f.mimeType || '';
@@ -61,15 +61,14 @@ export function kindOf(f: Pick<DFile, 'name' | 'mimeType' | 'size'>): Kind {
   if (mime === 'image/svg+xml') return 'image';
   if (mime.startsWith('image/')) return 'image';
   if (mime === 'application/pdf' || ext === 'pdf') return 'pdf';
-  const big = (f.size ?? 0) > TEXT_MAX;
-  if (mime === 'text/html' || ext === 'html' || ext === 'htm') return big ? 'other' : 'html';
-  if (mime === 'text/markdown' || ext === 'md' || ext === 'markdown') return big ? 'other' : 'md';
+  if (mime === 'text/html' || ext === 'html' || ext === 'htm') return 'html';
+  if (mime === 'text/markdown' || ext === 'md' || ext === 'markdown') return 'md';
   if (
     mime.startsWith('text/') ||
     ['application/json', 'application/javascript', 'application/xml'].includes(mime) ||
     TEXT_EXT.has(ext)
   ) {
-    return big ? 'other' : 'code';
+    return 'code';
   }
   return 'other';
 }

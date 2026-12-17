@@ -316,7 +316,31 @@ export async function getMeta(id: string) {
 }
 export const getVersion = (id: string) =>
   api<{ version: string; modifiedTime: string; size?: string }>(`files/${id}?fields=version,modifiedTime,size`);
-export async function fetchText(id: string) {
+type Transfer = (received: number, total: number) => void;
+
+// Keep the same authenticated endpoint and one refresh on 401. XHR exposes
+// byte counts without passing partial text through React state.
+export async function fetchText(id: string, progress?: Transfer) {
+  if (progress && process.env.EXPO_PUBLIC_DRIVE_MOCK !== '1') {
+    const request = (token: string) => new Promise<string>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', contentUrl(id));
+      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.onprogress = (event) => progress(event.loaded, event.lengthComputable ? event.total : 0);
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) resolve(xhr.responseText);
+        else reject(new DriveError('Drive ' + xhr.status + ' media', xhr.status));
+      };
+      xhr.onerror = xhr.onabort = () => reject(new Error('Drive transfer failed'));
+      xhr.send();
+    });
+    try {
+      return await request(await accessToken());
+    } catch (err) {
+      if (!(err instanceof DriveError) || err.status !== 401) throw err;
+      return request(await forceRefresh());
+    }
+  }
   return (await check(await call(`${API}files/${id}?alt=media`), 'media')).text();
 }
 // 本文を上書きする。返り値は新しい version など
