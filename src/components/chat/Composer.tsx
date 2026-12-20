@@ -1,9 +1,10 @@
 'use no memo';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
+import * as ImagePicker from 'expo-image-picker';
 import { ArrowUp, Brain, Paperclip, Square, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Glass, liquidGlass } from '@/components/Glass';
 import { GlassMenu } from '@/components/GlassMenu';
@@ -23,6 +24,7 @@ import {
 import { useTheme } from '@/theme';
 
 const MAX_BYTES = 512 * 1024;
+const MAX_IMAGE_CHARS = 4 * 1024 * 1024;
 const LINE_H = 21;
 const PAD_V = 11;
 const MIN_H = LINE_H + PAD_V * 2;
@@ -68,13 +70,40 @@ function EffortButton() {
 
 const byteLength = (s: string) => (typeof TextEncoder === 'undefined' ? s.length : new TextEncoder().encode(s).length);
 
+async function pickImage() {
+  try {
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.7,
+      base64: true,
+    });
+    const a = res.canceled ? null : res.assets[0];
+    if (!a) return;
+    const mime = a.mimeType && a.mimeType.startsWith('image/') ? a.mimeType : 'image/jpeg';
+    const b64 = a.base64;
+    if (!b64) {
+      toast('画像を読み込めませんでした');
+      return;
+    }
+    const url = `data:${mime};base64,${b64}`;
+    if (url.length > MAX_IMAGE_CHARS) {
+      toast('画像が大きすぎます');
+      return;
+    }
+    const name = a.fileName || a.uri.split('/').pop() || 'photo.jpg';
+    composer.set({ images: [...composer.get().images, { name, url }] });
+  } catch {
+    toast('写真を選べませんでした');
+  }
+}
+
 async function pickFile() {
   try {
     const res = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true });
     const a = res.canceled ? null : res.assets[0];
     if (!a) return;
     if (a.mimeType?.startsWith('image/')) {
-      toast('画像は添付できません');
+      toast('画像は「写真を選ぶ」から添付できます');
       return;
     }
     if ((a.size ?? 0) > MAX_BYTES) {
@@ -99,6 +128,24 @@ async function pickFile() {
   }
 }
 
+const ATTACH_ITEMS = [
+  { key: 'photo', label: '写真を選ぶ', onSelect: () => void pickImage() },
+  { key: 'file', label: 'ファイルを選ぶ', onSelect: () => void pickFile() },
+];
+
+function AttachButton() {
+  const t = useTheme();
+  return (
+    <GlassMenu items={ATTACH_ITEMS} width={170}>
+      {(open) => (
+        <Press mode="dim" onPress={open} style={styles.side} accessibilityRole="button" accessibilityLabel="添付">
+          <Paperclip size={22} color={t.ink2} strokeWidth={2} />
+        </Press>
+      )}
+    </GlassMenu>
+  );
+}
+
 // 入力欄。bottom：画面下端から入力欄の下端までの距離（キーボード・ピルバー・ミニプレーヤーを避けた位置）
 export function Composer({
   bottom,
@@ -110,7 +157,7 @@ export function Composer({
   onHeight: (h: number) => void;
 }) {
   const t = useTheme();
-  const { text, files } = composer.useStore();
+  const { text, files, images } = composer.useStore();
   const { busy, ready } = chatUi.useStore();
   const { active: waiting } = chatWait.useStore();
   const [webH, setWebH] = useState(MIN_H);
@@ -121,7 +168,7 @@ export function Composer({
   }, [bottom, duration, y]);
   const anim = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() }] }));
 
-  const canSend = text.trim().length > 0 || files.length > 0;
+  const canSend = text.trim().length > 0 || files.length > 0 || images.length > 0;
 
   const send = () => {
     if (busy || waiting || !canSend) return;
@@ -129,7 +176,7 @@ export function Composer({
       toast('チャットを読み込み中です');
       return;
     }
-    void requestSend(text.trim(), files);
+    void requestSend(text.trim(), files, images);
   };
 
   const onSendPress = () => {
@@ -148,8 +195,24 @@ export function Composer({
         onLayout={(e) => onHeight(Math.round(e.nativeEvent.layout.height))}
       >
         <Glass radius={R} border={false} blur={40} fill={t.field} style={StyleSheet.absoluteFill} />
-        {files.length ? (
+        {files.length || images.length ? (
           <View style={styles.chips}>
+            {images.map((im, i) => (
+              <View key={`img-${i}`} style={[styles.chip, styles.imgChip, { backgroundColor: t.field, borderColor: t.glassBrd }]}>
+                <Image source={{ uri: im.url }} style={styles.thumb} />
+                <Text style={[styles.chipText, { color: t.ink }]} numberOfLines={1}>
+                  {im.name}
+                </Text>
+                <Press
+                  mode="dim"
+                  onPress={() => composer.set({ images: composer.get().images.filter((_, j) => j !== i) })}
+                  style={styles.chipX}
+                  accessibilityLabel="画像を削除"
+                >
+                  <X size={15} color={t.ink2} />
+                </Press>
+              </View>
+            ))}
             {files.map((f, i) => (
               <View key={i} style={[styles.chip, { backgroundColor: t.field, borderColor: t.glassBrd }]}>
                 <Text style={[styles.chipText, { color: t.ink }]} numberOfLines={1}>
@@ -168,9 +231,7 @@ export function Composer({
           </View>
         ) : null}
         <View style={styles.row}>
-          <Press mode="dim" onPress={() => void pickFile()} style={styles.side} accessibilityLabel="添付">
-            <Paperclip size={22} color={t.ink2} strokeWidth={2} />
-          </Press>
+          <AttachButton />
           <TextInput
             value={text}
             onChangeText={(v) => composer.set({ text: v })}
@@ -273,5 +334,7 @@ const styles = StyleSheet.create({
     maxWidth: '100%',
   },
   chipText: { fontSize: 13, flexShrink: 1 },
+  imgChip: { paddingLeft: 4, gap: 6 },
+  thumb: { width: 24, height: 24, borderRadius: 6 },
   chipX: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
 });

@@ -45,10 +45,11 @@ export type ChatSettings = {
 };
 
 export type HubFile = { name: string; text: string };
+export type HubImage = { name: string; url: string };
 
 // アプリ→画面
 export type HubOut =
-  | { type: 'send'; text: string; files: HubFile[] }
+  | { type: 'send'; text: string; files: HubFile[]; images?: HubImage[] }
   | { type: 'stop' }
   | { type: 'new' }
   | { type: 'open'; id: string }
@@ -184,8 +185,8 @@ export const chatUi = createStore({
 });
 // 文脈の内訳。done：数え終わった（parts が null なら数えられなかった）
 export const ctxParts = createStore({ chatId: '', parts: null as ContextParts | null, done: false });
-// 入力欄の内容（送信前）
-export const composer = createStore({ text: '', files: [] as HubFile[] });
+// 入力欄の内容（送信前）。画像は容量が大きいので端末保存の下書きには含めずメモリ上だけ持つ
+export const composer = createStore({ text: '', files: [] as HubFile[], images: [] as HubImage[] });
 // 停止中の送信：起動と ready を待っている間 true
 export const chatWait = createStore({ active: false });
 
@@ -206,7 +207,7 @@ export function resetChat() {
   draftKey = '';
   draftToken++;
   chatUi.set({ ready: false, chatId: '', title: '', busy: false, empty: true, approval: false, context: 0, live: false, settings: null });
-  composer.set({ text: '', files: [] });
+  composer.set({ text: '', files: [], images: [] });
 }
 
 // 設定の変更。画面は patch を適用しても settings を返してこない（ready と一部の更新のみ）ので、手元の値にも同じ変更を重ねる
@@ -323,14 +324,18 @@ async function switchDraft(chatId: string) {
     saveNow();
     return;
   }
-  composer.set({ text: d?.text ?? '', files: d?.files ?? [] });
+  composer.set({ text: d?.text ?? '', files: d?.files ?? [], images: [] });
 }
 
 // 入力欄へ内容を戻す（失敗・中止・画面からの draft）。いま入力中の内容は残す
-export function restoreToComposer(text: string, f: HubFile[]) {
+export function restoreToComposer(text: string, f: HubFile[], imgs: HubImage[] = []) {
   const c = composer.get();
-  if (c.text === text && !f.length) return;
-  composer.set({ text: c.text && text ? text + '\n' + c.text : text || c.text, files: [...f, ...c.files] });
+  if (c.text === text && !f.length && !imgs.length) return;
+  composer.set({
+    text: c.text && text ? text + '\n' + c.text : text || c.text,
+    files: [...f, ...c.files],
+    images: [...imgs, ...c.images],
+  });
 }
 
 // ---- 状態の取得と起動・停止
@@ -433,36 +438,36 @@ export async function stopHub() {
 // ---- 送信（停止中は起動して ready になってから送る）
 
 let waitToken = 0;
-let waitPending: { text: string; files: HubFile[] } | null = null;
+let waitPending: { text: string; files: HubFile[]; images: HubImage[] } | null = null;
 
 const START_NO_SIGN_MS = 20_000;
 const START_TOTAL_MS = 10 * 60_000;
 
-export async function requestSend(text: string, f: HubFile[]) {
+export async function requestSend(text: string, f: HubFile[], imgs: HubImage[] = []) {
   lastSendAt = Date.now();
-  composer.set({ text: '', files: [] });
+  composer.set({ text: '', files: [], images: [] });
   let st: HubStatus;
   try {
     st = await queryClient.fetchQuery({ queryKey: STATUS_KEY, queryFn: fetchStatus, staleTime: 1500 });
   } catch (e) {
-    restoreToComposer(text, f);
+    restoreToComposer(text, f, imgs);
     toast(hubErrorText(e, '状態を確認できませんでした'));
     return;
   }
   if (isUp(st.state)) {
-    postToChat({ type: 'send', text, files: f });
+    postToChat({ type: 'send', text, files: f, ...(imgs.length ? { images: imgs } : {}) });
     return;
   }
 
   const token = ++waitToken;
-  waitPending = { text, files: f };
+  waitPending = { text, files: f, images: imgs };
   chatWait.set({ active: true });
   const fail = (m: string) => {
     if (token !== waitToken) return;
     waitToken++;
     waitPending = null;
     chatWait.set({ active: false });
-    restoreToComposer(text, f);
+    restoreToComposer(text, f, imgs);
     toast(m);
   };
 
@@ -491,7 +496,7 @@ export async function requestSend(text: string, f: HubFile[]) {
       waitToken++;
       waitPending = null;
       chatWait.set({ active: false });
-      postToChat({ type: 'send', text, files: f });
+      postToChat({ type: 'send', text, files: f, ...(imgs.length ? { images: imgs } : {}) });
       return;
     }
     const elapsed = Date.now() - t0;
@@ -509,7 +514,7 @@ export function cancelWait() {
   waitToken++;
   waitPending = null;
   chatWait.set({ active: false });
-  if (p) restoreToComposer(p.text, p.files);
+  if (p) restoreToComposer(p.text, p.files, p.images);
 }
 
 // ---- 履歴
