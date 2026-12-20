@@ -149,4 +149,4 @@ PCのファイルは読み取り専用。iOSではPDF・画像・Markdown・コ�
 - **停止中の送信**：status が ready/busy 以外なら `hub/start` を呼び、2 秒ごとに status を見て ready で `send` を送る。待機中は送信ボタンが進行表示で、押すと中止して内容を入力欄へ戻す。失敗（status の `error` が新しく出る・starting に入ったあと止まる・20 秒変化なし・10 分超過）は toast を出して入力欄へ戻す。status は前面かつ active のときだけ取り（平常 10 秒、起動中・生成中・待機中は 2 秒）。停止が 409 なら「生成中です」。
 - **履歴**：削除は SwipeRow（楽観更新→`DELETE`→toast の「元に戻す」で `restore`）、長押しで改名（iOS は ActionSheet→`Alert.prompt`、Web は `window.prompt`、Android は未対応）。一覧の `time` は ms と秒のどちらでも読む（1e11 未満は秒）。`Toast` は `toast(msg, { label, onPress })` で操作ボタンを持てる（表示 5 秒）。`SwipeRow` に `onLongPress` を追加。
 - **ピルバー**：4 項目で上限 340pt（`width - 48` が小さいときも各項目 44pt 以上）。
-- 未確認：iOS 実機での WebView 表示・キーボード追従・UIMenu・Alert.prompt、Web の iframe 連携（CSP `frame-ancestors 'self'` のため、開発時に別オリジンの API を指すと埋め込めない）。
+- Web の iframe 連携は幅 400・800・1000 で実モデルとつないで確認済み。未確認：iOS 実機での WebView 表示・キーボード追従・UIMenu・Alert.prompt（CSP `frame-ancestors 'self'` のため、開発時に別オリジンの API を指すと埋め込めない）。
