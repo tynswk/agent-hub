@@ -17,9 +17,12 @@ import {
   chatUi,
   chatWait,
   composer,
+  enqueueSend,
   patchSettings,
   postToChat,
+  removeQueued,
   requestSend,
+  sendQueue,
 } from '@/lib/chat';
 import { useTheme } from '@/theme';
 
@@ -158,6 +161,7 @@ export function Composer({
 }) {
   const t = useTheme();
   const { text, files, images } = composer.useStore();
+  const { items: queued } = sendQueue.useStore();
   const { busy, ready } = chatUi.useStore();
   const { active: waiting } = chatWait.useStore();
   const [webH, setWebH] = useState(MIN_H);
@@ -171,7 +175,12 @@ export function Composer({
   const canSend = text.trim().length > 0 || files.length > 0 || images.length > 0;
 
   const send = () => {
-    if (busy || waiting || !canSend) return;
+    if (waiting || !canSend) return;
+    if (busy) {
+      enqueueSend(text.trim(), files, images);
+      toast('送信キューに追加しました');
+      return;
+    }
     if (!ready) {
       toast('チャットを読み込み中です');
       return;
@@ -181,12 +190,14 @@ export function Composer({
 
   const onSendPress = () => {
     if (waiting) cancelWait();
+    else if (busy && canSend) send();
     else if (busy) postToChat({ type: 'stop' });
     else send();
   };
 
+  const showStop = busy && !canSend;
   const active = waiting || busy || canSend;
-  const fill = waiting || canSend ? t.fresh : busy ? t.ink : t.pillOn;
+  const fill = waiting || canSend ? t.fresh : showStop ? t.ink : t.pillOn;
 
   return (
     <Animated.View pointerEvents="box-none" style={[styles.wrap, anim]}>
@@ -195,6 +206,25 @@ export function Composer({
         onLayout={(e) => onHeight(Math.round(e.nativeEvent.layout.height))}
       >
         <Glass radius={R} border={false} blur={40} fill={t.field} style={StyleSheet.absoluteFill} />
+        {queued.length ? (
+          <View style={styles.queueWrap}>
+            {queued.map((q) => (
+              <View key={q.id} style={[styles.chip, { backgroundColor: t.field, borderColor: t.glassBrd }]}>
+                <Text style={[styles.chipText, { color: t.ink2 }]} numberOfLines={1}>
+                  送信待ち: {q.text || `添付${q.files.length + q.images.length}件`}
+                </Text>
+                <Press
+                  mode="dim"
+                  onPress={() => removeQueued(q.id)}
+                  style={styles.chipX}
+                  accessibilityLabel="送信待ちを取り消す"
+                >
+                  <X size={15} color={t.ink2} />
+                </Press>
+              </View>
+            ))}
+          </View>
+        ) : null}
         {files.length || images.length ? (
           <View style={styles.chips}>
             {images.map((im, i) => (
@@ -277,12 +307,12 @@ export function Composer({
             disabled={!active}
             onPress={onSendPress}
             style={styles.side}
-            accessibilityLabel={waiting || busy ? '中止' : '送信'}
+            accessibilityLabel={waiting || showStop ? '中止' : busy && canSend ? 'キューに追加' : '送信'}
           >
             <View style={[styles.circle, { backgroundColor: fill }]}>
               {waiting ? (
                 <Loader size={18} color="#000" />
-              ) : busy ? (
+              ) : showStop ? (
                 <Square size={14} color="#000" fill="#000" />
               ) : (
                 <ArrowUp size={20} color={canSend ? '#000' : t.ink2} strokeWidth={2.4} />
@@ -321,6 +351,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: LINE_H,
   },
+  queueWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingTop: 8, paddingHorizontal: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingTop: 8, paddingHorizontal: 8 },
   chip: {
     flexDirection: 'row',

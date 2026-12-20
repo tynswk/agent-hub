@@ -187,6 +187,26 @@ export const chatUi = createStore({
 export const ctxParts = createStore({ chatId: '', parts: null as ContextParts | null, done: false });
 // 入力欄の内容（送信前）。画像は容量が大きいので端末保存の下書きには含めずメモリ上だけ持つ
 export const composer = createStore({ text: '', files: [] as HubFile[], images: [] as HubImage[] });
+// 生成中に溜めた送信キュー（区切りで先頭から順に送る）
+export type QueuedMsg = { id: number; text: string; files: HubFile[]; images: HubImage[] };
+export const sendQueue = createStore({ items: [] as QueuedMsg[] });
+let nextQueueId = 1;
+export function enqueueSend(text: string, files: HubFile[], images: HubImage[]) {
+  const item: QueuedMsg = { id: nextQueueId++, text, files, images };
+  sendQueue.set({ items: [...sendQueue.get().items, item] });
+  composer.set({ text: '', files: [], images: [] });
+}
+export function removeQueued(id: number) {
+  sendQueue.set({ items: sendQueue.get().items.filter((x) => x.id !== id) });
+}
+function flushQueueIfIdle() {
+  if (chatUi.get().busy || chatWait.get().active || !chatUi.get().ready) return;
+  const items = sendQueue.get().items;
+  if (!items.length) return;
+  const [first, ...rest] = items;
+  sendQueue.set({ items: rest });
+  void requestSend(first.text, first.files, first.images);
+}
 // 停止中の送信：起動と ready を待っている間 true
 export const chatWait = createStore({ active: false });
 
@@ -208,6 +228,7 @@ export function resetChat() {
   draftToken++;
   chatUi.set({ ready: false, chatId: '', title: '', busy: false, empty: true, approval: false, context: 0, live: false, settings: null });
   composer.set({ text: '', files: [], images: [] });
+  sendQueue.set({ items: [] });
 }
 
 // 設定の変更。画面は patch を適用しても settings を返してこない（ready と一部の更新のみ）ので、手元の値にも同じ変更を重ねる
@@ -247,6 +268,7 @@ export function handleHubMessage(msg: HubIn) {
         });
       }
       if (prev.chatId !== msg.chatId) void switchDraft(msg.chatId);
+      if (prev.busy && !msg.busy) setTimeout(flushQueueIfIdle, 150);
       break;
     }
     case 'settings':
