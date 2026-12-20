@@ -141,7 +141,7 @@ PCのファイルは読み取り専用。iOSではPDF・画像・Markdown・コ�
 - **ファイル**：`(tabs)/chat.tsx`、`components/chat/`（`ChatWeb`＝iOS の WebView／`ChatWeb.web`＝iframe、`Composer`、`ChatSidebar`、`ChatList`、`ChatHeader`）、`chat-settings`（設定シート）・`chat-context`（文脈の内訳）、`lib/chat.ts`（型・状態・クエリ・送信）、`lib/keyboard.ts`、`lib/dialog.ts`。モックは `apiMock.ts` に追記（`EXPO_PUBLIC_MOCK_WRITES=1` のとき `/strata/hub/*` の書き込みはネットワークに出ず、状態と履歴は読み取り結果に重ねる）。
 - **WebView**：タブ初回表示まで作らない（タブの lazy）。タブを移っても破棄しない。幅が変わっても位置を変えず作り直さない。`source` は再読み込みのときだけ作り直す（最初の文書だけ Authorization、以降は応答の `ah_session` Cookie）。最初の文書の 401 は `notifyHubUnauthorized`、4xx/5xx・通信失敗は再読み込みの表示。`/strata/` 以外のトップ遷移は止め、クリックされた http(s) は外部ブラウザへ（`target=_blank` は `onOpenWindow`）。プロセス終了は作り直し。ログアウト／ロックで `(tabs)` ごと外れるので WebView も破棄され、状態は `resetChat()` で捨てる。
 - **メッセージ**：`ready` 前の `post` は溜めて順に送る。アプリ→画面は `injectJavaScript` で `window.StrataHub.receive(...)`（U+2028/2029・`<` を逃がす）。受信は channel `hub-chat`・v 1 のものだけ。Web は `event.origin`（`EXPO_PUBLIC_API_BASE` か location のオリジン）と `event.source`（iframe の window）を検証。`resume` は前面復帰とタブ再表示で送る（初回表示は除く）。
-- **設定**：patch を送ると画面が適用後の確定値を `settings` で返す。届くまでの間は手元の値に重ねて見せる（`patchSettings`）。温度 0–2、Top-p 0–1、Top-k 0–1000 はアプリ側で収めてから送る。最大トークン・シードは空欄が「未指定」。
+- **設定**：patch を送ると画面が適用後の確定値を `settings` で返す。届くまでの間は手元の値に重ねて見せる（`patchSettings`）。温度は思考中（`think_temp`、既定 0.9）と回答（`temperature`、既定 0.3）で別。0–2、Top-p 0–1、Top-k 0–1000 はアプリ側で収めてから送る。最大トークン・シードは空欄が「未指定」。
 - **思考の深さ**：入力欄の送信ボタンの左に置く（オフ・低・中・高の `GlassMenu`）。設定シートには置かない。次の送信から効く。
 - **ヘッダ**：サイドバーのボタン、会話の題名（左寄せ）、文脈の使用率の輪（中に % の数字）だけ。
 - **サイドバー**：モデル名と状態、起動・停止、設定、新しいチャット、検索と履歴。compact は左から重ねる引き出しで、ヘッダのボタンか、画面のどこからでも右へのスワイプで開く（指に追従。外側を押すか左へ払うと閉じる）。それ以外は常設の列で、ヘッダのボタンで畳め、右スワイプで戻る。スワイプはアプリ側のジェスチャで受け、WebView・iframe の中の分は画面の `swipe` でも受ける。横に戻せる表やコード・文字の選択中は、画面の `hscroll` で止める。

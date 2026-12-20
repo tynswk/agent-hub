@@ -30,6 +30,8 @@ export type ThinkingLevel = 'none' | 'low' | 'medium' | 'high';
 export type ApproveMode = 'manual' | 'review' | 'auto';
 export type ChatSettings = {
   thinking: ThinkingLevel;
+  // 思考中の温度。temperature は回答の温度
+  think_temp: number;
   temperature: number;
   top_p: number;
   top_k: number;

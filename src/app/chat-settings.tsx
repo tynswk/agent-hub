@@ -142,10 +142,21 @@ export default function ChatSettingsSheet() {
           <Toggle label="ツールの使用" value={!!s.mcp} onChange={(v) => patch({ mcp: v })} />
           <Toggle label="思考を表示" value={!!s.show} onChange={(v) => patch({ show: v })} />
           <Toggle label="数式を描画" value={!!s.math} onChange={(v) => patch({ math: v })} />
-          <Row label="温度">
+          <Row label="思考中の温度">
+            <NumInput
+              key={'think_temp' + String(s.think_temp)}
+              label="思考中の温度"
+              value={s.think_temp}
+              min={0.01}
+              max={2}
+              keyboardType="decimal-pad"
+              onCommit={(n) => patch({ think_temp: Number(n) })}
+            />
+          </Row>
+          <Row label="回答の温度">
             <NumInput
               key={'temp' + String(s.temperature)}
-              label="温度"
+              label="回答の温度"
               value={s.temperature}
               min={0}
               max={2}
