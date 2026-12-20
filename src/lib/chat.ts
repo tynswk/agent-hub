@@ -361,6 +361,23 @@ export function useHubStatus(enabled: boolean) {
   });
 }
 
+export type HubJobsSummary = {
+  running_jobs: number;
+  active_schedules: number;
+  next_schedule_in_s: number | null;
+};
+
+export function useHubJobs(enabled: boolean) {
+  return useQuery({
+    queryKey: ['chat', 'jobs'],
+    queryFn: () => apiGet<HubJobsSummary>('/strata/hub/jobs'),
+    enabled,
+    retry: 0,
+    staleTime: 0,
+    refetchInterval: 10_000,
+  });
+}
+
 // ヘッダの文脈メーター。待機中は会話ごとの値、生成中は Host の実測値。
 // 中止などで数が確定しなかった回答は、最後の実測値を使い続ける（base＝その時点の会話の値。確定値が届いたら捨てる）
 const CTX_MAX_KEY = 'chat_ctx_max';
