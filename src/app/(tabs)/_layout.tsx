@@ -7,7 +7,7 @@ import { LAST_TAB_KEY, PillTabBar } from '@/components/PillTabBar';
 import { useQuickActions } from '@/lib/quickActions';
 import { tabBoot } from '@/tabState';
 
-const TABS = ['index', 'kakeibo', 'drive'];
+const TABS = ['index', 'chat', 'kakeibo', 'drive'];
 
 export default function TabsLayout() {
   const router = useRouter();
@@ -27,7 +27,7 @@ export default function TabsLayout() {
     if (!initial) return;
     const id = setTimeout(() => {
       if (initial !== 'index' && launchPath.current === '/') {
-        router.navigate(`/${initial}` as '/kakeibo' | '/drive');
+        router.navigate(`/${initial}` as '/chat' | '/kakeibo' | '/drive');
       }
       setTimeout(() => {
         tabBoot.instant = false;
@@ -50,6 +50,7 @@ export default function TabsLayout() {
           }}
         >
           <Tabs.Screen name="index" options={{ title: 'セッション' }} />
+          <Tabs.Screen name="chat" options={{ title: 'チャット' }} />
           <Tabs.Screen name="kakeibo" options={{ title: '家計簿' }} />
           <Tabs.Screen name="drive" options={{ title: 'ファイル' }} />
         </Tabs>

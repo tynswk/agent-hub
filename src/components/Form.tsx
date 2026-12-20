@@ -15,7 +15,7 @@ export function Field({ label, children, column }: { label?: string; children: R
         column && { flexDirection: 'column', alignItems: 'stretch', gap: 7 },
       ]}
     >
-      {label ? <Text style={[styles.label, { color: t.ink2 }]}>{label}</Text> : null}
+      {label ? <Text style={[styles.label, { color: t.ink2 }, column && { width: 'auto' }]}>{label}</Text> : null}
       {children}
     </View>
   );

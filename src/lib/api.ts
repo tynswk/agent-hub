@@ -52,16 +52,24 @@ export async function apiGet<T>(path: string, init?: { signal?: AbortSignal }): 
       const p = d as unknown as { pending?: { id: string }[] };
       return { ...p, pending: m.mockPendingFilter(p.pending ?? []) } as T;
     }
+    if (path === '/strata/hub/status')
+      return m.overlayHubStatus(d as unknown as import('@/lib/apiMock').HubStatusLike) as T;
+    if (path.startsWith('/strata/hub/chats?') || path === '/strata/hub/chats')
+      return m.overlayHubChats(d as unknown as import('@/lib/apiMock').HubChatsLike) as T;
   }
   return d;
 }
 
-// POST（JSON）。PUT/DELETE も同じ口で扱う。
-export async function apiSend<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
+// POST（JSON）。PUT/PATCH/DELETE も同じ口で扱う。
+export async function apiSend<T>(
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  body?: unknown,
+): Promise<T> {
   if (process.env.EXPO_PUBLIC_MOCK_WRITES === '1') {
     const m = require('@/lib/apiMock') as typeof import('@/lib/apiMock');
     await m.sleep(700);
-    return m.mockWrite(path, body) as T;
+    return m.mockWrite(path, body, method) as T;
   }
   const r = await fetch(API_BASE + path, {
     method,

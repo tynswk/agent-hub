@@ -5,7 +5,7 @@
 ## 構成
 
 - `src/app/_layout.tsx`：ルート。Stack の中に `(tabs)`（ピル型タブバー）と、formSheet の `manual`（手入力・編集・カテゴリー確認）、`review`（要確認のレシート）。
-- `src/app/(tabs)/`：セッション・家計簿・Drive。タブは横スワイプで切り替わらない（タブバーのタップ／ドラッグのみ）。
+- `src/app/(tabs)/`：セッション・チャット・家計簿・Drive（並びはこの順）。タブは横スワイプで切り替わらない（タブバーのタップ／ドラッグのみ）。
 - `src/lib/api.ts`：通信。`EXPO_PUBLIC_API_BASE`、モック切替 `EXPO_PUBLIC_MOCK_WRITES=1`。
 - `src/lib/local.ts`：端末側の控え（expo-sqlite）と再送。`src/lib/kakeibo.ts`：型・集計の補助・クエリ・小さなストア。
 - `src/app/session-new.tsx`（新規セッション）、`src/app/limit.tsx`（AI 上限の詳細、`detents [0.3]`）も formSheet。`src/lib/sessions.ts`：型・クエリ・ストア（`sessUi`：操作中の行と起動中の仮の行、`limSheet`）・再開/停止/起動の処理。`src/lib/models.ts`：モデル/エフォート一覧（PWA の app.js と同じ）。
@@ -133,3 +133,20 @@ PCのファイルは読み取り専用。iOSではPDF・画像・Markdown・コ�
 - 部品：`src/components/Skeleton.tsx`。`Skeleton`（塊）、`SkeletonText`（実物と同じ文字スタイルで高さを揃えた文字行）、`SkeletonGate`（マウントから 150ms 経つまで透明のまま場所だけ確保）、`BodySkeleton`（本文用の行）。色は `t.skel`（ダーク `#141414`、ライト `#eceef1`）の単色。全部品が共通の不透明度（1 ↔ 0.4、周期約 1 秒、reanimated）で明滅する。光の帯・グラデーションは使わない。`AccessibilityInfo.isReduceMotionEnabled` が真なら明滅しない。
 - 出すのはデータがまだ無いとき（初回・キャッシュ無し）だけ。プル更新・再取得中は既存の表示を残す。ボタン押下後の busy 表示（`Loader`）は従来のまま。
 - 対象：セッション一覧・使用量（ヘッダのチップと wide の右列）、家計簿の月合計・グラフ・明細、ファイルのツリー（Drive・PC）と最近の一覧、プレビューペイン／ビューアの本文。完成形の行・カードと同じ寸法で、レイアウトシフトを起こさない。
+
+## チャットタブ
+
+仕様の正本は agent-hub-host-strata の ADR-0010。会話本文は Strata の hub モード画面（`/strata/?hub=1`）を iOS は WebView、Web は同一オリジンの iframe で出し、ヘッダ・履歴・入力欄・設定・起動停止はアプリ側の部品。ネイティブ依存は増やしていない（runtimeVersion は "3" のまま、JS だけの OTA で配れる）。
+
+- **ファイル**：`(tabs)/chat.tsx`、`components/chat/`（`ChatWeb`＝iOS の WebView／`ChatWeb.web`＝iframe、`Composer`、`ChatList`、`ChatHeader`）、`chat-history`（compact の履歴シート）・`chat-settings`（設定シート）、`lib/chat.ts`（型・状態・クエリ・送信）、`lib/keyboard.ts`、`lib/dialog.ts`。モックは `apiMock.ts` に追記（`EXPO_PUBLIC_MOCK_WRITES=1` のとき `/strata/hub/*` の書き込みはネットワークに出ず、状態と履歴は読み取り結果に重ねる）。
+- **WebView**：タブ初回表示まで作らない（タブの lazy）。タブを移っても破棄しない。幅が変わっても位置を変えず作り直さない。`source` は再読み込みのときだけ作り直す（最初の文書だけ Authorization、以降は応答の `ah_session` Cookie）。最初の文書の 401 は `notifyHubUnauthorized`、4xx/5xx・通信失敗は再読み込みの表示。`/strata/` 以外のトップ遷移は止め、クリックされた http(s) は外部ブラウザへ（`target=_blank` は `onOpenWindow`）。プロセス終了は作り直し。ログアウト／ロックで `(tabs)` ごと外れるので WebView も破棄され、状態は `resetChat()` で捨てる。
+- **メッセージ**：`ready` 前の `post` は溜めて順に送る。アプリ→画面は `injectJavaScript` で `window.StrataHub.receive(...)`（U+2028/2029・`<` を逃がす）。受信は channel `hub-chat`・v 1 のものだけ。Web は `event.origin`（`EXPO_PUBLIC_API_BASE` か location のオリジン）と `event.source`（iframe の window）を検証。`resume` は前面復帰とタブ再表示で送る（初回表示は除く）。
+- **設定**：patch を送ると画面が適用後の確定値を `settings` で返す。届くまでの間は手元の値に重ねて見せる（`patchSettings`）。温度 0–2、Top-p 0–1、Top-k 0–1000 はアプリ側で収めてから送る。最大トークン・シードは空欄が「未指定」。
+- **思考の深さ**：入力欄の送信ボタンの左に置く（オフ・低・中・高の `GlassMenu`）。設定シートには置かない。次の送信から効く。
+- **文脈メーター**：ヘッダのモデル名の下に常に出す（ゲージと `使用量 / 上限`、75% で琥珀、90% で赤）。値は画面の `state.context`（会話ごと）で、`state.live` が true の間だけ `hub/status` の実測値を使う。Qwen はほかの利用者とも共用なので、live でないときの実測値は別の生成のものかもしれない。上限は端末に保存し、停止中も出す。
+- **insets**：画面の `--hub-bottom` は 400px まで。キーボードが出ている間は WebView の下端をキーボードの分だけ縮め、`insets.bottom` は入力欄の高さ＋余白だけにする。通常時は入力欄の高さ＋ピルバー（＋ミニプレーヤー）の高さ。変化は 80ms 待って送る。
+- **入力欄**：ピルバーの上、キーボード表示中はその直上、ミニプレーヤーが出ている間はその上。キーボードの動きは iOS の `keyboardWillChangeFrame` の duration に合わせる（0.25 秒前後。他の動きは 0.14 秒）。添付は expo-document-picker で選んだテキストのみ（1 件 512KB、NUL を含むものは拒否、画像は不可）。下書き（本文と添付）は会話ごとに AsyncStorage `chat_draft:<chatId|new>`。送信直後に新しい会話の id が決まったときは、その間に打った内容を引き継ぐ。
+- **停止中の送信**：status が ready/busy 以外なら `hub/start` を呼び、2 秒ごとに status を見て ready で `send` を送る。待機中は送信ボタンが進行表示で、押すと中止して内容を入力欄へ戻す。失敗（status の `error` が新しく出る・starting に入ったあと止まる・20 秒変化なし・10 分超過）は toast を出して入力欄へ戻す。status は前面かつ active のときだけ取り（平常 10 秒、起動中・生成中・待機中は 2 秒）。停止が 409 なら「生成中です」。
+- **履歴**：削除は SwipeRow（楽観更新→`DELETE`→toast の「元に戻す」で `restore`）、長押しで改名（iOS は ActionSheet→`Alert.prompt`、Web は `window.prompt`、Android は未対応）。一覧の `time` は ms と秒のどちらでも読む（1e11 未満は秒）。`Toast` は `toast(msg, { label, onPress })` で操作ボタンを持てる（表示 5 秒）。`SwipeRow` に `onLongPress` を追加。
+- **ピルバー**：4 項目で上限 340pt（`width - 48` が小さいときも各項目 44pt 以上）。
+- 未確認：iOS 実機での WebView 表示・キーボード追従・UIMenu・Alert.prompt、Web の iframe 連携（CSP `frame-ancestors 'self'` のため、開発時に別オリジンの API を指すと埋め込めない）。

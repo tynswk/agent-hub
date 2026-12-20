@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
-import { Folder, Terminal, Wallet } from 'lucide-react-native';
+import { Folder, MessageCircle, Terminal, Wallet } from 'lucide-react-native';
 import { Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { useEffect } from 'react';
@@ -27,7 +27,10 @@ type BottomTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tab
 
 export const LAST_TAB_KEY = 'agenthub.lastTab';
 
-const ICONS = { index: Terminal, kakeibo: Wallet, drive: Folder } as const;
+const ICONS = { index: Terminal, chat: MessageCircle, kakeibo: Wallet, drive: Folder } as const;
+// 4 項目で幅いっぱいに使えるよう上限を広げる（各項目が 44pt 以上になる下限は MIN_ITEM_W）
+const MAX_BAR_W = 340;
+const MIN_ITEM_W = 44;
 const PAD = 5;
 const SPRING = { damping: 22, stiffness: 260, mass: 0.7 };
 
@@ -36,7 +39,8 @@ export function PillTabBar({ state, descriptors, navigateToTab }: BottomTabBarPr
   const insets = useSafeAreaInsets();
   const { width } = useWindowSize();
   const n = state.routes.length;
-  const barW = Math.min(width - 48, 280);
+  // 幅の狭い端末でも各項目を 44pt 以上に（余白 48 を削ってでも）。広い画面は上限 340
+  const barW = Math.min(Math.max(width - 48, n * MIN_ITEM_W + PAD * 2 + 2), MAX_BAR_W);
   // borderWidth: 1 の上下左右 2px を引いた内側サイズで計算する
   const innerW = barW - 2;
   const innerH = BAR_H - 2;

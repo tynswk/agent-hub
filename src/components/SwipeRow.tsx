@@ -22,10 +22,12 @@ let openRow: { close: () => void } | null = null;
 export function SwipeRow({
   children,
   onPress,
+  onLongPress,
   onDelete,
 }: {
   children: ReactNode;
   onPress: () => void;
+  onLongPress?: () => void;
   onDelete: () => void;
 }) {
   const dark = useTheme().dark;
@@ -131,6 +133,8 @@ export function SwipeRow({
         <GestureDetector gesture={pan}>
           <Animated.View style={bodyStyle}>
             <Press
+              onLongPress={onLongPress}
+              delayLongPress={380}
               onPress={() => {
                 if (isOpen.current) {
                   self.current.close();

@@ -32,7 +32,14 @@ export type EntriesRes = { month: string; entries: Entry[]; total: number; expen
 
 export type Sess = { id: string; kind: string; title: string; model: string; last_active: number; running: boolean };
 
+// チャットタブ（/strata/hub/*）：状態は start/stop の時刻から決める
+export type HubStatusLike = { state: string; label?: string; context?: unknown; error?: string | null } & Record<string, unknown>;
+export type HubChatsLike = { chats?: { id: string; title: string }[] } & Record<string, unknown>;
+
 const mock = {
+  hub: null as null | { on: boolean; at: number },
+  chatTitle: new Map<string, string>(),
+  chatGone: new Set<string>(),
   sessRun: new Map<string, boolean>(), // 'kind:id' -> running（resume/stop で上書き）
   sessAdded: [] as Sess[], // start で足した行
   added: [] as Entry[],
@@ -65,8 +72,41 @@ export function overlaySessions(d: { sessions?: Sess[] }): { sessions: Sess[] } 
   return { ...d, sessions: list };
 }
 
-export function mockWrite(path: string, body: unknown): unknown {
+// 読み取り結果に重ねる。start から 1.2 秒 starting、さらに 1.8 秒 loading、その後 ready。stop 後は stopped
+export function overlayHubStatus(d: HubStatusLike): HubStatusLike {
+  const h = mock.hub;
+  if (!h) return d;
+  if (!h.on) return { ...d, state: 'stopped', error: null, context: null };
+  const dt = Date.now() - h.at;
+  const state = dt < 1200 ? 'starting' : dt < 3000 ? 'loading' : 'ready';
+  return { ...d, state, error: null };
+}
+
+export function overlayHubChats(d: HubChatsLike): HubChatsLike {
+  const chats = (d.chats ?? [])
+    .filter((c) => !mock.chatGone.has(c.id))
+    .map((c) => (mock.chatTitle.has(c.id) ? { ...c, title: mock.chatTitle.get(c.id) as string } : c));
+  return { ...d, chats };
+}
+
+export function mockWrite(path: string, body: unknown, method = 'POST'): unknown {
   const b = (body ?? {}) as Record<string, unknown>;
+  if (path === '/strata/hub/start') {
+    mock.hub = { on: true, at: Date.now() };
+    return { state: 'starting' };
+  }
+  if (path === '/strata/hub/stop') {
+    mock.hub = { on: false, at: Date.now() };
+    return { state: 'stopped' };
+  }
+  const hc = path.match(/^\/strata\/hub\/chats\/([^/]+)(\/restore)?$/);
+  if (hc) {
+    const id = decodeURIComponent(hc[1]);
+    if (hc[2]) mock.chatGone.delete(id);
+    else if (method === 'PATCH') mock.chatTitle.set(id, String(b.title ?? ''));
+    else if (method === 'DELETE') mock.chatGone.add(id);
+    return { rev: 1 };
+  }
   if (path === '/api/sessions/resume' || path === '/api/sessions/stop') {
     mock.sessRun.set(`${String(b.kind ?? 'claude')}:${String(b.id ?? '')}`, path.endsWith('/resume'));
     return { ok: true, message: 'モック' };
