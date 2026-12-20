@@ -3,7 +3,7 @@ import { PanelLeft } from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { GlassButton } from '@/components/Glass';
-import { type HubStatus, chatUi, contextRate, useContextMeter, useHubJobs } from '@/lib/chat';
+import { type HubStatus, chatUi, contextRate, useContextMeter } from '@/lib/chat';
 import { type Theme, useTheme } from '@/theme';
 
 const RING = 30;
@@ -64,30 +64,17 @@ export function ChatTitle({ onSidebar }: { onSidebar: () => void }) {
 export function ContextButton({ status }: { status?: HubStatus }) {
   const t = useTheme();
   const rate = contextRate(useContextMeter(status));
-  const jobs = useHubJobs(true).data;
-  const runN = jobs?.running_jobs ?? 0;
-  const schN = jobs?.active_schedules ?? 0;
-  const badge = [runN > 0 ? `裏 ${runN}` : '', schN > 0 ? `定期 ${schN}` : ''].filter(Boolean).join(' · ');
   return (
-    <View style={styles.rightWrap}>
-      {badge ? (
-        <View style={[styles.jobPill, { backgroundColor: t.field }]}>
-          <Text style={[styles.jobText, { color: t.ink2 }]} allowFontScaling={false}>
-            {badge}
-          </Text>
-        </View>
-      ) : null}
-      <GlassButton
-        radius={20}
-        fill={t.field}
-        onPress={() => router.push('/chat-context')}
-        style={styles.ctx}
-        accessibilityRole="button"
-        accessibilityLabel={rate == null ? '文脈の内訳' : `文脈 ${Math.round(rate * 100)}%、内訳`}
-      >
-        <ContextRing rate={rate} />
-      </GlassButton>
-    </View>
+    <GlassButton
+      radius={20}
+      fill={t.field}
+      onPress={() => router.push('/chat-context')}
+      style={styles.ctx}
+      accessibilityRole="button"
+      accessibilityLabel={rate == null ? '文脈の内訳' : `文脈 ${Math.round(rate * 100)}%、内訳`}
+    >
+      <ContextRing rate={rate} />
+    </GlassButton>
   );
 }
 
@@ -95,9 +82,6 @@ const styles = StyleSheet.create({
   title: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 12 },
   name: { flex: 1, minWidth: 0, fontSize: 16, fontWeight: '700' },
   btn: { width: 40, height: 40, borderRadius: 20 },
-  rightWrap: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  jobPill: { height: 28, borderRadius: 14, paddingHorizontal: 10, justifyContent: 'center' },
-  jobText: { fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
   ctx: { width: 52, height: 40, borderRadius: 20 },
   ring: { width: RING, height: RING },
   center: { alignItems: 'center', justifyContent: 'center' },
