@@ -54,6 +54,7 @@ export type HubOut =
   | { type: 'insets'; top: number; bottom: number }
   | { type: 'theme'; dark: boolean }
   | { type: 'resume' }
+  | { type: 'context' }
   | { type: 'action'; id: string };
 
 // 画面→アプリ
@@ -64,7 +65,13 @@ export type HubIn =
   | { type: 'draft'; text: string; files: HubFile[] }
   | { type: 'toast'; kind: string; title: string; text: string; action?: { id: string; label: string } }
   | { type: 'chats' }
-  | { type: 'haptic'; kind: string };
+  | { type: 'haptic'; kind: string }
+  | { type: 'context'; chatId: string; parts: ContextParts | null }
+  | { type: 'swipe' }
+  | { type: 'hscroll'; on: boolean };
+
+// 文脈の内訳（トークン数）。合計との差がツール定義と書式
+export type ContextParts = { user: number; answer: number; think: number; tool: number };
 
 export const HUB_CHANNEL = 'hub-chat';
 export const HUB_V = 1;
@@ -139,6 +146,19 @@ export function parseHubIn(raw: unknown): HubIn | null {
       return { type: 'chats' };
     case 'haptic':
       return { type: 'haptic', kind: str(m.kind) };
+    case 'context': {
+      const p = obj(m.parts);
+      const n = (v: unknown) => (typeof v === 'number' && v > 0 ? v : 0);
+      return {
+        type: 'context',
+        chatId: str(m.chatId),
+        parts: p ? { user: n(p.user), answer: n(p.answer), think: n(p.think), tool: n(p.tool) } : null,
+      };
+    }
+    case 'swipe':
+      return { type: 'swipe' };
+    case 'hscroll':
+      return { type: 'hscroll', on: m.on === true };
     default:
       return null;
   }
@@ -160,6 +180,8 @@ export const chatUi = createStore({
   live: false,
   settings: null as Partial<ChatSettings> | null,
 });
+// 文脈の内訳。done：数え終わった（parts が null なら数えられなかった）
+export const ctxParts = createStore({ chatId: '', parts: null as ContextParts | null, done: false });
 // 入力欄の内容（送信前）
 export const composer = createStore({ text: '', files: [] as HubFile[] });
 // 停止中の送信：起動と ready を待っている間 true
@@ -237,6 +259,9 @@ export function handleHubMessage(msg: HubIn) {
       toast(body, a ? { label: a.label, onPress: () => postToChat({ type: 'action', id: a.id }) } : undefined);
       break;
     }
+    case 'context':
+      ctxParts.set({ chatId: msg.chatId, parts: msg.parts, done: true });
+      break;
     case 'chats':
       void queryClient.invalidateQueries({ queryKey: ['chat', 'list'] });
       break;
@@ -358,6 +383,9 @@ export function useContextMeter(st: HubStatus | undefined): { used: number | nul
   const used = live.used > 0 && live.chatId === chatId && live.base === context ? live.used : context;
   return { used, max: stMax || max };
 }
+
+export const contextRate = ({ used, max }: { used: number | null; max: number }) =>
+  used == null || !max ? null : Math.min(1, used / max);
 
 export function dotKind(st: HubStatus | undefined, failed: boolean): DotKind {
   if (!st) return failed ? 'error' : 'stopped';

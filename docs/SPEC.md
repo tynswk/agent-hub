@@ -138,12 +138,15 @@ PCのファイルは読み取り専用。iOSではPDF・画像・Markdown・コ�
 
 仕様の正本は agent-hub-host-strata の ADR-0010。会話本文は Strata の hub モード画面（`/strata/?hub=1`）を iOS は WebView、Web は同一オリジンの iframe で出し、ヘッダ・履歴・入力欄・設定・起動停止はアプリ側の部品。ネイティブ依存は増やしていない（runtimeVersion は "3" のまま、JS だけの OTA で配れる）。
 
-- **ファイル**：`(tabs)/chat.tsx`、`components/chat/`（`ChatWeb`＝iOS の WebView／`ChatWeb.web`＝iframe、`Composer`、`ChatList`、`ChatHeader`）、`chat-history`（compact の履歴シート）・`chat-settings`（設定シート）、`lib/chat.ts`（型・状態・クエリ・送信）、`lib/keyboard.ts`、`lib/dialog.ts`。モックは `apiMock.ts` に追記（`EXPO_PUBLIC_MOCK_WRITES=1` のとき `/strata/hub/*` の書き込みはネットワークに出ず、状態と履歴は読み取り結果に重ねる）。
+- **ファイル**：`(tabs)/chat.tsx`、`components/chat/`（`ChatWeb`＝iOS の WebView／`ChatWeb.web`＝iframe、`Composer`、`ChatSidebar`、`ChatList`、`ChatHeader`）、`chat-settings`（設定シート）・`chat-context`（文脈の内訳）、`lib/chat.ts`（型・状態・クエリ・送信）、`lib/keyboard.ts`、`lib/dialog.ts`。モックは `apiMock.ts` に追記（`EXPO_PUBLIC_MOCK_WRITES=1` のとき `/strata/hub/*` の書き込みはネットワークに出ず、状態と履歴は読み取り結果に重ねる）。
 - **WebView**：タブ初回表示まで作らない（タブの lazy）。タブを移っても破棄しない。幅が変わっても位置を変えず作り直さない。`source` は再読み込みのときだけ作り直す（最初の文書だけ Authorization、以降は応答の `ah_session` Cookie）。最初の文書の 401 は `notifyHubUnauthorized`、4xx/5xx・通信失敗は再読み込みの表示。`/strata/` 以外のトップ遷移は止め、クリックされた http(s) は外部ブラウザへ（`target=_blank` は `onOpenWindow`）。プロセス終了は作り直し。ログアウト／ロックで `(tabs)` ごと外れるので WebView も破棄され、状態は `resetChat()` で捨てる。
 - **メッセージ**：`ready` 前の `post` は溜めて順に送る。アプリ→画面は `injectJavaScript` で `window.StrataHub.receive(...)`（U+2028/2029・`<` を逃がす）。受信は channel `hub-chat`・v 1 のものだけ。Web は `event.origin`（`EXPO_PUBLIC_API_BASE` か location のオリジン）と `event.source`（iframe の window）を検証。`resume` は前面復帰とタブ再表示で送る（初回表示は除く）。
 - **設定**：patch を送ると画面が適用後の確定値を `settings` で返す。届くまでの間は手元の値に重ねて見せる（`patchSettings`）。温度 0–2、Top-p 0–1、Top-k 0–1000 はアプリ側で収めてから送る。最大トークン・シードは空欄が「未指定」。
 - **思考の深さ**：入力欄の送信ボタンの左に置く（オフ・低・中・高の `GlassMenu`）。設定シートには置かない。次の送信から効く。
-- **文脈メーター**：ヘッダのモデル名の下に常に出す（ゲージと `使用量 / 上限`、75% で琥珀、90% で赤）。値は画面の `state.context`（会話ごと）で、`state.live` が true の間だけ `hub/status` の実測値を使う。Qwen はほかの利用者とも共用なので、live でないときの実測値は別の生成のものかもしれない。上限は端末に保存し、停止中も出す。
+- **ヘッダ**：サイドバーのボタン、会話の題名（左寄せ）、文脈の使用率の輪（中に % の数字）だけ。
+- **サイドバー**：モデル名と状態、起動・停止、設定、新しいチャット、検索と履歴。compact は左から重ねる引き出しで、ヘッダのボタンか、画面のどこからでも右へのスワイプで開く（指に追従。外側を押すか左へ払うと閉じる）。それ以外は常設の列で、ヘッダのボタンで畳め、右スワイプで戻る。スワイプはアプリ側のジェスチャで受け、WebView・iframe の中の分は画面の `swipe` でも受ける。横に戻せる表やコード・文字の選択中は、画面の `hscroll` で止める。
+- **文脈の内訳**：輪を押すと下からカードが出る。画面に `context` を送り、Strata の `count_tokens` で数えた発言・回答・思考・ツールの値を受け取る。「ツールの定義・書式」は使用量の合計との差。数えられないとき（モデルのサーバーが停止中）は合計と空きだけ。
+- **文脈の使用率**：75% で琥珀、90% で赤。値は画面の `state.context`（会話ごと）で、`state.live` が true の間だけ `hub/status` の実測値を使う。Qwen はほかの利用者とも共用なので、live でないときの実測値は別の生成のものかもしれない。上限は端末に保存し、停止中も出す。
 - **insets**：画面の `--hub-bottom` は 400px まで。キーボードが出ている間は WebView の下端をキーボードの分だけ縮め、`insets.bottom` は入力欄の高さ＋余白だけにする。通常時は入力欄の高さ＋ピルバー（＋ミニプレーヤー）の高さ。変化は 80ms 待って送る。
 - **入力欄**：ピルバーの上、キーボード表示中はその直上、ミニプレーヤーが出ている間はその上。キーボードの動きは iOS の `keyboardWillChangeFrame` の duration に合わせる（0.25 秒前後。他の動きは 0.14 秒）。添付は expo-document-picker で選んだテキストのみ（1 件 512KB、NUL を含むものは拒否、画像は不可）。下書き（本文と添付）は会話ごとに AsyncStorage `chat_draft:<chatId|new>`。送信直後に新しい会話の id が決まったときは、その間に打った内容を引き継ぐ。
 - **停止中の送信**：status が ready/busy 以外なら `hub/start` を呼び、2 秒ごとに status を見て ready で `send` を送る。待機中は送信ボタンが進行表示で、押すと中止して内容を入力欄へ戻す。失敗（status の `error` が新しく出る・starting に入ったあと止まる・20 秒変化なし・10 分超過）は toast を出して入力欄へ戻す。status は前面かつ active のときだけ取り（平常 10 秒、起動中・生成中・待機中は 2 秒）。停止が 409 なら「生成中です」。

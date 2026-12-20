@@ -105,13 +105,13 @@ export default function RootLayout() {
               }}
             />
             <Stack.Screen
-              name="chat-history"
+              name="chat-context"
               options={{
-                presentation: SHEET_PRESENTATION,
-                animation: Platform.OS === 'ios' ? undefined : 'slide_from_bottom',
-                sheetAllowedDetents: [0.7, 0.95],
+                presentation: Platform.OS === 'ios' ? 'formSheet' : 'transparentModal',
+                animation: Platform.OS === 'ios' ? undefined : 'fade',
+                sheetAllowedDetents: [0.5, 0.8],
                 sheetGrabberVisible: true,
-                contentStyle: { backgroundColor: Platform.OS === 'ios' ? 'transparent' : t.paper2 },
+                contentStyle: { backgroundColor: 'transparent' },
               }}
             />
             <Stack.Screen

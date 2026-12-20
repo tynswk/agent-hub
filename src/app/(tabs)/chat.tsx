@@ -1,11 +1,11 @@
 'use no memo';
 // チャットタブ：Strata の hub モード画面（WebView / iframe）をネイティブの部品で包む。仕様は ADR-0010
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChatActions, ChatTitle } from '@/components/chat/ChatHeader';
-import { ChatList } from '@/components/chat/ChatList';
+import { ChatTitle, ContextButton } from '@/components/chat/ChatHeader';
+import { type DrawerHandle, SIDEBAR_W, SidebarBody, SwipeDrawer } from '@/components/chat/ChatSidebar';
 import { ChatWeb } from '@/components/chat/ChatWeb';
 import { Composer } from '@/components/chat/Composer';
 import type { ChatWebHandle } from '@/components/chat/types';
@@ -25,7 +25,6 @@ import { useKeyboardInset } from '@/lib/keyboard';
 import { PaneCtx, useLayoutClass } from '@/lib/layout';
 import { BAR_H, HEADER_H, useTheme } from '@/theme';
 
-const LIST_W = 300;
 const GAP = 8;
 
 export default function ChatScreen() {
@@ -36,6 +35,14 @@ export default function ChatScreen() {
   const kb = useKeyboardInset();
   const m = media.useStore();
   const [composerH, setComposerH] = useState(0);
+  // サイドバー：compact は左から重ねる引き出し、それ以外は常設の列（ボタンで畳める）
+  const drawer = useRef<DrawerHandle>(null);
+  const [docked, setDocked] = useState(true);
+  const [hscroll, setHscroll] = useState(false);
+  const openSidebar = useCallback(() => {
+    if (compact) drawer.current?.open();
+    else setDocked(true);
+  }, [compact]);
 
   // ---- 前面かつ AppState active のときだけ状態を取る。前面復帰・タブ再表示で resume
   const [focused, setFocused] = useState(false);
@@ -102,28 +109,28 @@ export default function ChatScreen() {
 
   const onMessage = useCallback(
     (msg: HubIn) => {
+      if (msg.type === 'swipe') return openSidebar();
+      if (msg.type === 'hscroll') return setHscroll(msg.on);
       handleHubMessage(msg);
       if (msg.type === 'ready') {
         post(themeMsg.current);
         post(insetsMsg.current);
       }
     },
-    [post],
+    [post, openSidebar],
   );
 
-  const onReset = useCallback(() => chatUi.set({ ready: false }), []);
+  const onReset = useCallback(() => {
+    chatUi.set({ ready: false });
+    setHscroll(false);
+  }, []);
 
   const main = (
     <ScreenShell
       title={
-        <ChatTitle
-          status={status.data}
-          failed={status.isError}
-          compact={compact}
-          onHistory={() => router.push('/chat-history')}
-        />
+        <ChatTitle onSidebar={() => (compact ? drawer.current?.open() : setDocked((v) => !v))} />
       }
-      right={<ChatActions />}
+      right={<ContextButton status={status.data} />}
     >
       <View style={styles.flex}>
         <View style={[styles.flex, { marginBottom: webLift }]}>
@@ -146,17 +153,26 @@ export default function ChatScreen() {
   // 幅が変わっても main の位置は変えない（WebView を作り直さないため）
   return (
     <View style={styles.split}>
-      {compact ? null : (
+      {compact || !docked ? null : (
         <PaneCtx.Provider value={{ left: 0, embedded: false }}>
           <View style={[styles.list, { borderRightColor: t.line }]}>
-            <ScreenShell title="">
-              <ChatList top={top} bottom={BAR_H + insets.bottom + 48} />
-            </ScreenShell>
+            <SidebarBody status={status.data} failed={status.isError} />
           </View>
         </PaneCtx.Provider>
       )}
-      <PaneCtx.Provider value={{ left: compact ? 0 : LIST_W, embedded: false }}>
-        <View style={styles.flex}>{main}</View>
+      <PaneCtx.Provider value={{ left: compact || !docked ? 0 : SIDEBAR_W, embedded: false }}>
+        <SwipeDrawer
+          ref={drawer}
+          locked={hscroll || (!compact && docked)}
+          onSwipe={openSidebar}
+          drawer={
+            compact ? (
+              <SidebarBody status={status.data} failed={status.isError} onPicked={() => drawer.current?.close()} />
+            ) : null
+          }
+        >
+          {main}
+        </SwipeDrawer>
       </PaneCtx.Provider>
     </View>
   );
@@ -165,6 +181,6 @@ export default function ChatScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   split: { flex: 1, flexDirection: 'row' },
-  list: { width: LIST_W, borderRightWidth: StyleSheet.hairlineWidth },
+  list: { width: SIDEBAR_W, borderRightWidth: StyleSheet.hairlineWidth },
   skel: { position: 'absolute', left: 0, right: 0 },
 });
