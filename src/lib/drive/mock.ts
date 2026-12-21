@@ -18,6 +18,7 @@ type MFile = {
   parents: string[];
   body?: string;
   asset?: 'video' | 'image' | 'audio' | 'pdf';
+  trashed?: boolean;
 };
 
 const MD_README = `# drive-viewer
@@ -225,7 +226,33 @@ export async function mockFetch(url: string, init: RequestInit = {}): Promise<Re
   const sp = u.searchParams;
   const method = (init.method ?? 'GET').toUpperCase();
 
-  let m = path.match(/\/upload\/drive\/v3\/files\/([^/]+)$/);
+  let m: RegExpMatchArray | null;
+  // 作成・アップロード（メモリ上に足すだけ）
+  if ((path.endsWith('/drive/v3/files') || path.endsWith('/upload/drive/v3/files')) && method === 'POST') {
+    const b = JSON.parse(String(init.body ?? '{}')) as { name: string; mimeType?: string; parents?: string[]; size?: number };
+    const id = `m${++seq}`;
+    const f: MFile = {
+      id, name: b.name, mimeType: b.mimeType ?? 'application/octet-stream', t: Date.now(), version: Date.now(),
+      parents: b.parents ?? [], size: b.mimeType === FOLDER ? undefined : b.size ?? 0, body: b.mimeType === FOLDER ? undefined : '',
+    };
+    files.set(id, f);
+    return j(pick(f, sp.get('fields') ?? 'id,name'));
+  }
+  // 改名・移動・ゴミ箱
+  m = path.match(/\/drive\/v3\/files\/([^/]+)$/);
+  if (m && method === 'PATCH' && !path.includes('/upload/')) {
+    const f = files.get(m[1]);
+    if (!f) return j({}, 404);
+    const b = JSON.parse(String(init.body ?? '{}')) as { name?: string; trashed?: boolean };
+    if (b.name != null) f.name = b.name;
+    if (b.trashed != null) f.trashed = b.trashed;
+    const add = sp.get('addParents');
+    if (add) f.parents = [...f.parents.filter((p) => !(sp.get('removeParents') ?? '').split(',').includes(p)), add];
+    f.t = Date.now();
+    return j(pick(f, sp.get('fields') ?? 'id,name'));
+  }
+
+  m = path.match(/\/upload\/drive\/v3\/files\/([^/]+)$/);
   if (m && method === 'PATCH') {
     const f = files.get(m[1]);
     if (!f) return j({}, 404);
@@ -238,7 +265,7 @@ export async function mockFetch(url: string, init: RequestInit = {}): Promise<Re
   if (path.endsWith('/drive/v3/files') && method === 'GET') {
     const q = sp.get('q') ?? '';
     const fields = sp.get('fields') ?? '';
-    let list = [...files.values()].filter((f) => f.id !== 'root');
+    let list = [...files.values()].filter((f) => f.id !== 'root' && !f.trashed);
     const par = q.match(/'([^']+)' in parents/);
     if (par) list = list.filter((f) => f.parents.includes(par[1]));
     const nm = q.match(/name='((?:\\.|[^'\\])*)'/);

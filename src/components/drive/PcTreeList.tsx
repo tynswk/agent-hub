@@ -12,6 +12,7 @@ import { Press } from '@/components/Press';
 import { toast } from '@/components/Toast';
 import { ApiError } from '@/lib/api';
 import { useFileOpeners } from '@/lib/drive/open';
+import { folderMenuItems, manageItems } from '@/lib/drive/ops';
 import { usePreviewSel } from '@/lib/drive/preview';
 import { ago } from '@/lib/drive/util';
 import {
@@ -160,13 +161,19 @@ export function PcTreeList() {
       const { name, path, size, t: modified } = row.entry;
       const Icon = kindIcon(previewKind(name));
       const selected = sel?.kind === 'pc' && sel.root === row.root && sel.path === path;
+      const open = () => openPcFile({ root: row.root, path, name, size, t: modified });
       return (
-        <Press style={[rowStyle, selected && { backgroundColor: t.freshBg }]} accessibilityRole="button" accessibilityLabel={name}
-          onPress={() => openPcFile({ root: row.root, path, name, size, t: modified })}>
-          <Icon size={20} color={selected ? t.fresh : t.ink2} strokeWidth={1.9} />
-          <View style={styles.name}><FileName name={name} style={{ color: selected ? t.fresh : t.ink, fontSize: 16 }} /></View>
-          <Text style={[styles.secondary, { color: t.ink2 }]}>{ago(modified)}</Text>
-        </Press>
+        <GlassMenu width={240} onPrimaryAction={open}
+          items={manageItems({ kind: 'pc', root: row.root, path, name, dir: false }, false)}>
+          {(showMenu) => (
+            <Press style={[rowStyle, selected && { backgroundColor: t.freshBg }]} accessibilityRole="button" accessibilityLabel={name}
+              onPress={open} onLongPress={showMenu} delayLongPress={380}>
+              <Icon size={20} color={selected ? t.fresh : t.ink2} strokeWidth={1.9} />
+              <View style={styles.name}><FileName name={name} style={{ color: selected ? t.fresh : t.ink, fontSize: 16 }} /></View>
+              <Text style={[styles.secondary, { color: t.ink2 }]}>{ago(modified)}</Text>
+            </Press>
+          )}
+        </GlassMenu>
       );
     }
     if (row.kind !== 'pin' && row.kind !== 'folder') return null;
@@ -182,10 +189,12 @@ export function PcTreeList() {
       }
     };
     return (
-      <GlassMenu onPrimaryAction={select} items={[{
+      <GlassMenu width={240} onPrimaryAction={select} items={[{
         key: 'pin', label: pinned.has(pcKey(folder)) ? 'ピンを外す' : 'ピン留め',
         onSelect: () => void togglePcPin(folder),
-      }]}>
+      }, ...folderMenuItems({ kind: 'pc', root: folder.root, path: folder.path }, {
+        kind: 'pc', root: folder.root, path: folder.path, name: folder.name, dir: true, protect: folder.path === '',
+      })]}>
         {(showMenu) => (
           <Press style={rowStyle} accessibilityRole="button" accessibilityLabel={folder.name}
             accessibilityState={isPin ? undefined : { expanded: row.open }}

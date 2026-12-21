@@ -10,10 +10,11 @@ import { useFileMenu } from '@/components/drive/FileMenu';
 import { FileRow, useTick } from '@/components/drive/RecentList';
 import { Skeleton, SkeletonGate, SkeletonText } from '@/components/Skeleton';
 import { FileName } from '@/components/drive/parts';
-import { GlassMenu, type GlassMenuHandle } from '@/components/GlassMenu';
+import { GlassMenu, type GlassMenuHandle, type MenuItem } from '@/components/GlassMenu';
 import { Press } from '@/components/Press';
-import { type DFile, getRootId, reg } from '@/lib/drive/api';
+import { type DFile, FOLDER, getRootId, reg } from '@/lib/drive/api';
 import { initTree, loadKids, pinStore, resolvePins, toggleDir, togglePin, treeStore } from '@/lib/drive/data';
+import { folderMenuItems } from '@/lib/drive/ops';
 import { BAR_H, HEADER_H, useTheme } from '@/theme';
 
 type Node =
@@ -22,6 +23,7 @@ type Node =
       t: 'dir';
       key: string;
       id: string;
+      parent: string;
       name: string;
       depth: number;
       pin: boolean;
@@ -34,6 +36,15 @@ type Node =
   | { t: 'load'; key: string; depth: number; rows: number };
 
 const INDENT = 18;
+
+// フォルダ長押しのメニュー。ピン留めの範囲は名前変更・移動・ゴミ箱を出さない
+function dirItems(n: Extract<Node, { t: 'dir' }>, pinned: boolean): MenuItem[] {
+  const f: DFile = { id: n.id, name: n.name, mimeType: FOLDER, modifiedTime: '', t: 0, parents: n.parent ? [n.parent] : [] };
+  return [
+    { key: 'pin', label: pinned ? 'ピンを外す' : 'ピン留め', onSelect: () => togglePin(n.path) },
+    ...folderMenuItems({ kind: 'drive', id: n.id }, { kind: 'drive', f, protect: n.pin }),
+  ];
+}
 
 function Chevron({ open }: { open: boolean }) {
   const t = useTheme();
@@ -86,13 +97,7 @@ function DirRow({
     <Animated.View entering={FadeIn.duration(140)}>
       <GlassMenu
         onPrimaryAction={() => toggleDir(n.key, n.id)}
-        items={[
-          {
-            key: 'pin',
-            label: pinned ? 'ピンを外す' : 'ピン留め',
-            onSelect: () => togglePin(n.path),
-          },
-        ]}
+        items={dirItems(n, pinned)}
       >
         {() => (
           <View ref={ref} collapsable={false}>
@@ -126,7 +131,7 @@ export function TreeList({ onOpen }: { onOpen: (f: DFile) => void }) {
   const pins = pinStore.useStore().pins;
   const tick = useTick(30_000);
   const menuRef = useRef<GlassMenuHandle>(null);
-  const [menuFor, setMenuFor] = useState<{ path: string } | null>(null);
+  const [menuFor, setMenuFor] = useState<Extract<Node, { t: 'dir' }> | null>(null);
   const { onMenu: onFileMenu, menu: fileMenu } = useFileMenu();
   const [refreshing, setRefreshing] = useState(false);
 
@@ -155,6 +160,7 @@ export function TreeList({ onOpen }: { onOpen: (f: DFile) => void }) {
           t: 'dir',
           key: f.id,
           id: f.id,
+          parent: id,
           name: f.name,
           depth,
           pin: false,
@@ -181,6 +187,7 @@ export function TreeList({ onOpen }: { onOpen: (f: DFile) => void }) {
         t: 'dir',
         key,
         id,
+        parent: '',
         name: p.split('/').pop() ?? p,
         depth: 0,
         pin: true,
@@ -196,7 +203,6 @@ export function TreeList({ onOpen }: { onOpen: (f: DFile) => void }) {
     return out;
   }, [tree, pins]);
 
-  const pinned = menuFor ? pins.includes(menuFor.path) : false;
 
   return (
     <View style={{ flex: 1 }}>
@@ -213,7 +219,7 @@ export function TreeList({ onOpen }: { onOpen: (f: DFile) => void }) {
                 n={n}
                 pinned={pins.includes(n.path)}
                 onMenu={(node, a) => {
-                  setMenuFor({ path: node.path });
+                  setMenuFor(node);
                   menuRef.current?.openAt(a);
                 }}
               />
@@ -249,14 +255,8 @@ export function TreeList({ onOpen }: { onOpen: (f: DFile) => void }) {
       />
       <GlassMenu
         ref={menuRef}
-        width={200}
-        items={[
-          {
-            key: 'pin',
-            label: pinned ? 'ピンを外す' : 'ピン留め',
-            onSelect: () => menuFor && togglePin(menuFor.path),
-          },
-        ]}
+        width={240}
+        items={menuFor ? dirItems(menuFor, pins.includes(menuFor.path)) : []}
       />
       {fileMenu}
     </View>

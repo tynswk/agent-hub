@@ -7,7 +7,7 @@ import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } 
 import { AppState, Platform, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { type OpenMenu, offlineItem, useFileMenu } from '@/components/drive/FileMenu';
+import { type OpenMenu, driveFileItems, useFileMenu } from '@/components/drive/FileMenu';
 import { FileName, KindIcon } from '@/components/drive/parts';
 import { GlassMenu } from '@/components/GlassMenu';
 import { Press } from '@/components/Press';
@@ -17,7 +17,7 @@ import { startPoll } from '@/lib/drive/poll';
 import { ALL, checkRecent, driveUi, loadRecent, pinStore, recentStore, setScope } from '@/lib/drive/data';
 import { nowPlaying } from '@/lib/drive/media';
 import { usePreviewSel } from '@/lib/drive/preview';
-import { canSave, useOfflineRow } from '@/lib/drive/offline';
+import { useOfflineRow } from '@/lib/drive/offline';
 import { ago, freshness, groupOf } from '@/lib/drive/util';
 import { BAR_H, HEADER_H, useTheme } from '@/theme';
 
@@ -54,7 +54,7 @@ export function FileRow({
   const fr = freshness(f.t);
   const playing = playId === f.id;
   const accent = playing || fr === 'fresh';
-  const menu = onMenu && canSave(f);
+  const menu = !!onMenu;
   const body = (
     <View ref={box} collapsable={false} style={off.dim ? styles.dim : undefined}>
     <Press
@@ -96,7 +96,7 @@ export function FileRow({
   // iOS はフォルダ行と同じネイティブ UIMenu（画面をふさがない）。タップは onPrimaryAction で開く
   if (menu && Platform.OS === 'ios') {
     return (
-      <GlassMenu onPrimaryAction={() => onOpen(f)} items={[offlineItem(f, off.saved || off.progress != null)]}>
+      <GlassMenu onPrimaryAction={() => onOpen(f)} items={driveFileItems(f, off.saved || off.progress != null)}>
         {() => body}
       </GlassMenu>
     );

@@ -2,6 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { Check } from 'lucide-react-native';
 import {
   type ComponentRef,
+  Fragment,
   type ReactNode,
   type Ref,
   useCallback,
@@ -26,13 +27,15 @@ import { Press } from '@/components/Press';
 import { useTheme } from '@/theme';
 import { useWindowSize } from '@/lib/layout';
 
-export type MenuItem = { key: string; label: string; onSelect: () => void; danger?: boolean };
+// sep：この項目の前に区切り線を入れる（iOS のネイティブメニューは Divider、ActionSheet では無視）
+export type MenuItem = { key: string; label: string; onSelect: () => void; danger?: boolean; sep?: boolean };
 
 export type Anchor = { x: number; y: number; w: number; h: number };
 export type GlassMenuHandle = { openAt: (a: Anchor) => void };
 const DUR = 140;
 const MENU_W = 220;
 const ROW_H = 46;
+const SEP_H = 9;
 
 type SwiftUiLib = typeof import('@expo/ui/swift-ui');
 type SwiftUiMods = typeof import('@expo/ui/swift-ui/modifiers');
@@ -133,7 +136,7 @@ export function GlassMenu({
   // iOS で children がある場合は SwiftUI のネイティブ UIMenu をボタン矩形にぴったり重ねて開く
   // selectedKey 指定時は Toggle を使い、左端のチェック列を揃えて文字がズレないようにする
   if (Platform.OS === 'ios' && children && swiftUi && swiftMods) {
-    const { Host, Menu, Button, Toggle, Rectangle } = swiftUi;
+    const { Host, Menu, Button, Toggle, Rectangle, Divider } = swiftUi;
     const { frame, opacity } = swiftMods;
     const selectable = selectedKey !== undefined;
     return (
@@ -148,7 +151,8 @@ export function GlassMenu({
               />
             }
           >
-            {items.map((it) =>
+            {items.flatMap((it) => [
+              it.sep ? <Divider key={it.key + ':sep'} /> : null,
               selectable && !it.danger ? (
                 <Toggle
                   key={it.key}
@@ -170,14 +174,14 @@ export function GlassMenu({
                   }}
                 />
               ),
-            )}
+            ])}
           </Menu>
         </Host>
       </View>
     );
   }
 
-  const menuH = items.length * ROW_H + 8;
+  const menuH = items.length * ROW_H + items.filter((it) => it.sep).length * SEP_H + 8;
   const a = anchor;
   const right = a ? a.x + a.w / 2 > sw / 2 : false;
   const left = a ? Math.max(12, Math.min(sw - width - 12, right ? a.x + a.w - width : a.x)) : 0;
@@ -210,8 +214,9 @@ export function GlassMenu({
             <Glass radius={14} border={false} blur={80} style={StyleSheet.absoluteFill} />
             <View style={{ padding: 4 }}>
               {items.map((it) => (
+                <Fragment key={it.key}>
+                {it.sep ? <View style={[styles.sep, { backgroundColor: t.glassBrd }]} /> : null}
                 <Press
-                  key={it.key}
                   style={styles.row}
                   onPress={() => {
                     Haptics.selectionAsync();
@@ -223,6 +228,7 @@ export function GlassMenu({
                   </Text>
                   {it.key === selectedKey ? <Check size={18} color={t.fresh} strokeWidth={2.4} /> : null}
                 </Press>
+                </Fragment>
               ))}
             </View>
           </Animated.View>
@@ -244,4 +250,5 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   label: { fontSize: 15.5, flexShrink: 1 },
+  sep: { height: StyleSheet.hairlineWidth, marginVertical: 4, marginHorizontal: 8 },
 });

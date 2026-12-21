@@ -379,3 +379,141 @@ export async function downloadToCache(f: DFile, ext: string, version: string, ma
   await registerBody(f.id, version, path, max);
   return path;
 }
+
+/* ===== 書き込み：作成・アップロード・改名・移動・ゴミ箱 ===== */
+const MIME_BY_EXT: Record<string, string> = {
+  md: 'text/markdown', markdown: 'text/markdown', txt: 'text/plain', csv: 'text/csv', json: 'application/json',
+  html: 'text/html', htm: 'text/html', css: 'text/css', js: 'text/javascript', py: 'text/x-python',
+  pdf: 'application/pdf', zip: 'application/zip',
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', heic: 'image/heic', svg: 'image/svg+xml',
+  mp4: 'video/mp4', mov: 'video/quicktime', m4v: 'video/x-m4v', webm: 'video/webm',
+  mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', aac: 'audio/aac', flac: 'audio/flac',
+};
+// 拡張子から MIME を決める（不明なら octet-stream）
+export function mimeFromName(name: string) {
+  const i = name.lastIndexOf('.');
+  return (i > 0 && MIME_BY_EXT[name.slice(i + 1).toLowerCase()]) || 'application/octet-stream';
+}
+const JSON_HEADERS = { 'Content-Type': 'application/json; charset=UTF-8' };
+
+export async function createFolder(parentId: string, name: string) {
+  const r = await call(`${API}files?fields=${FIELDS}`, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ name, mimeType: FOLDER, parents: [parentId] }),
+  });
+  return norm(await (await check(r, 'create')).json());
+}
+// 空のファイルを作る。mimeType は拡張子から（.md は text/markdown、.txt は text/plain）
+export async function createFile(parentId: string, name: string) {
+  const r = await call(`${API}files?fields=${FIELDS}`, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ name, mimeType: mimeFromName(name), parents: [parentId] }),
+  });
+  return norm(await (await check(r, 'create')).json());
+}
+async function patchFile(id: string, query: string, body: object, what: string) {
+  const r = await call(`${API}files/${id}?${query}fields=${FIELDS}`, {
+    method: 'PATCH',
+    headers: JSON_HEADERS,
+    body: JSON.stringify(body),
+  });
+  return norm(await (await check(r, what)).json());
+}
+export const renameFile = (id: string, name: string) => patchFile(id, '', { name }, 'rename');
+// from を省くと今の親を取り直して外す
+export async function moveFile(id: string, from: string | undefined, to: string) {
+  const removeParents = from ?? (await getMeta(id)).parents.join(',');
+  const q = new URLSearchParams({ addParents: to, removeParents }).toString() + '&';
+  return patchFile(id, q, {}, 'move');
+}
+export const trashFile = (id: string) => patchFile(id, '', { trashed: true }, 'trash');
+export const untrashFile = (id: string) => patchFile(id, '', { trashed: false }, 'untrash');
+
+export type UploadSource = { uri: string; blob?: Blob; size?: number };
+const SMALL = 5 * 1048576;
+
+const xhrPut = (url: string, blob: Blob, mime: string, progress: (r: number) => void) =>
+  new Promise<string>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', url);
+    xhr.setRequestHeader('Content-Type', mime);
+    xhr.upload.onprogress = (e) => e.lengthComputable && e.total > 0 && progress(e.loaded / e.total);
+    xhr.onload = () =>
+      xhr.status >= 200 && xhr.status < 300
+        ? resolve(xhr.responseText)
+        : reject(new DriveError('Drive ' + xhr.status + ' upload', xhr.status));
+    xhr.onerror = xhr.onabort = () => reject(new Error('Drive upload failed'));
+    xhr.send(blob);
+  });
+
+// 5MB 未満の Web は multipart、それ以外は resumable（セッションを開いて本体を PUT）。
+// ネイティブは expo-file-system の PUT で進捗が取れる resumable に一本化している。
+export async function uploadFile(
+  parentId: string,
+  src: UploadSource,
+  name: string,
+  mime: string,
+  onProgress?: (ratio: number) => void,
+): Promise<DFile> {
+  const type = mime || mimeFromName(name);
+  const meta = JSON.stringify({ name, parents: [parentId] });
+  if (process.env.EXPO_PUBLIC_DRIVE_MOCK === '1') {
+    for (let i = 1; i <= 5; i++) {
+      await new Promise((r) => setTimeout(r, 120));
+      onProgress?.(i / 5);
+    }
+    const r = await call(`${UPLOAD}files?uploadType=multipart&fields=${FIELDS}`, {
+      method: 'POST',
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ name, parents: [parentId], mimeType: type, size: src.size ?? src.blob?.size ?? 0 }),
+    });
+    return norm(await (await check(r, 'upload')).json());
+  }
+  const web = !!src.blob;
+  const size = src.blob?.size ?? src.size;
+  if (web && size != null && size < SMALL) {
+    const boundary = 'ahb' + Math.random().toString(36).slice(2);
+    const body = new Blob([
+      `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: ${type}\r\n\r\n`,
+      src.blob!,
+      `\r\n--${boundary}--`,
+    ]);
+    const r = await call(`${UPLOAD}files?uploadType=multipart&fields=${FIELDS}`, {
+      method: 'POST',
+      headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
+      body,
+    });
+    onProgress?.(1);
+    return norm(await (await check(r, 'upload')).json());
+  }
+  const init = await check(
+    await call(`${UPLOAD}files?uploadType=resumable&fields=${FIELDS}`, {
+      method: 'POST',
+      headers: {
+        ...JSON_HEADERS,
+        'X-Upload-Content-Type': type,
+        ...(size != null ? { 'X-Upload-Content-Length': String(size) } : {}),
+      },
+      body: meta,
+    }),
+    'upload',
+  );
+  const session = init.headers.get('Location');
+  if (!session) throw new DriveError('Drive upload session', 0);
+  if (web) return norm(JSON.parse(await xhrPut(session, src.blob!, type, (r) => onProgress?.(r))));
+  const task = FileSystem.createUploadTask(
+    session,
+    src.uri,
+    {
+      httpMethod: 'PUT',
+      uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
+      headers: { 'Content-Type': type },
+    },
+    (p) => p.totalBytesExpectedToSend > 0 && onProgress?.(p.totalBytesSent / p.totalBytesExpectedToSend),
+  );
+  const res = await task.uploadAsync();
+  if (!res || res.status < 200 || res.status >= 300) throw new DriveError('Drive upload', res?.status ?? 0);
+  return norm(JSON.parse(res.body));
+}

@@ -96,8 +96,20 @@
 
 自宅PCにはWindowsのドライブが並ぶ。タップで次の階層を開き、長押しでPC用のピンに追加できる。ドライブの着脱後は一覧を下に引いて更新する。セッション一覧のフォルダボタンは、Claudeの作業場所をHostに問い合わせ、該当ドライブのその位置を展開する。
 
-PCのファイルは読み取り専用。iOSではPDF・画像・Markdown・コードを閲覧でき、対応する音声・動画は部分取得で再生する。テキストのプレビューは1 MiBまで。共有ボタンから元のファイルを保存できる。ファイルの取得先はHostで、GoogleのファイルIDやアクセストークンを使わない。
+PCのファイルはHostの書き込みAPI（ADR-0012）で作成・移動などもできる（下の「ファイル操作」）。iOSではPDF・画像・Markdown・コードを閲覧でき、対応する音声・動画は部分取得で再生する。テキストのプレビューは1 MiBまで。共有ボタンから元のファイルを保存できる。ファイルの取得先はHostで、GoogleのファイルIDやアクセストークンを使わない。
 
+## ファイル操作（作成・アップロード・名前変更・移動・ゴミ箱）
+
+Google DriveとPCで同じ操作を出す。Webでも同じ（`FileMenu` は web でもメニューを出す。オフライン保存の項目だけ native）。
+
+- **フォルダ長押し**（ツリー・PC）：既存項目（ピン留め）に続けて「新規フォルダ」「新規ファイル」「ファイルをアップロード」「写真をアップロード」（写真は native のみ。Web は「ファイル」で兼ねる）、区切り線のあとに「名前を変更」「移動」「ゴミ箱に入れる」（赤）。ピン留めのDriveフォルダとPCのドライブ直下では後半3つを出さない。`GlassMenu` の `MenuItem.sep` が区切り（iOS は `Divider`）。
+- **ファイル長押し**（ツリー・最近の項目・PC）：「名前を変更」「移動」「ゴミ箱に入れる」。Drive のオフライン保存項目が先頭に付く（native）。
+- **ヘッダの＋**：Google Drive 表示中でログイン済みのとき、検索ボタンの左。マイドライブ直下（`getRootId()`）に同じ4項目で作る。PC では出さない。
+- **シート**（`components/drive/FileOpsHost.tsx`、ファイルタブに1つ。`lib/drive/ops.ts` の `opsUi` で開く）：名前入力（自動フォーカス、新規は「新規フォルダ」「新規ファイル.md」、改名は拡張子の前までを選択）、移動先（フォルダだけのツリーを遅延展開。移動元自身と現在の親は選べず、子孫は出ない。Drive⇔PC は対象外）、ゴミ箱の確認（1回）。`Alert.prompt`・`window.confirm` は使わない。
+- **ゴミ箱**：Drive は `trashed:true`、トーストの「元に戻す」で `trashed:false`。PC はHostがWindowsのごみ箱へ移すので「元に戻す」は出さない。
+- **アップロード**：複数選択可。順に送り、トーストに `n/m 名前 42%` を出す（400ms間隔）。PC は `PUT /api/files/upload` に生バイト（native は `FileSystem.createUploadTask` の BINARY_CONTENT、Web は XHR）。Drive は Web で5MB未満が multipart、それ以外と native は resumable（セッションを開いて PUT。native は multipart/related を作れないので一本化）。
+- **反映**：操作後に該当フォルダの子一覧を取り直す（Drive は `loadKids`＋最近の再取得、PC は react-query の `['pcFiles','list',root,path]` を無効化）。消えた・動いたPCフォルダ以下の開いた状態は畳む。失敗は短い日本語のトースト（同名409は「同じ名前があります」）。
+- **API**：`lib/drive/api.ts` に `createFolder`・`createFile`（mimeType は拡張子）・`uploadFile`・`renameFile`・`moveFile(id, from, to)`・`trashFile`・`untrashFile`。PC は `lib/pcFiles.ts`。Drive は同名を許すので番号付けしない（PC は Host が ` (1)` を付ける）。`EXPO_PUBLIC_DRIVE_MOCK=1` の `mock.ts` は書き込みにも応答する。
 ## OTA 配信と iOS 実機調整（v1.0.2〜）
 
 - **自前 OTA アップデート（`expo-updates` Protocol v1）**：

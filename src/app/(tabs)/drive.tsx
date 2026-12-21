@@ -1,9 +1,10 @@
 'use no memo';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronDown, Search, X } from 'lucide-react-native';
+import { ChevronDown, Plus, Search, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FileOpsHost } from '@/components/drive/FileOpsHost';
 import { FileSearch } from '@/components/drive/FileSearch';
 import { OfflineList } from '@/components/drive/OfflineList';
 import { PreviewPane } from '@/components/drive/PreviewPane';
@@ -19,6 +20,7 @@ import { toast } from '@/components/Toast';
 import { findByPath, getMeta } from '@/lib/drive/api';
 import { authStore, login } from '@/lib/drive/auth';
 import { driveUi, initDriveUi } from '@/lib/drive/data';
+import { driveRootItems } from '@/lib/drive/ops';
 import { useFileOpeners } from '@/lib/drive/open';
 import { useLayoutClass } from '@/lib/layout';
 import { fileLocation, pcTree } from '@/lib/pcTree';
@@ -122,6 +124,7 @@ export default function DriveScreen() {
         canSearch ? (
           <View style={styles.rightRow}>
             {!showSearch && place === 'google' && auth.status === 'in' ? <DriveMenu mode={ui.mode} /> : null}
+            {!showSearch && place === 'google' && auth.status === 'in' ? <AddMenu /> : null}
             <GlassButton
               radius={20}
               border={false}
@@ -148,12 +151,27 @@ export default function DriveScreen() {
     </ScreenShell>
   );
   // medium・wide：左にツリー、右にプレビュー
-  if (!split) return shell;
+  if (!split) return <>{shell}<FileOpsHost /></>;
   return (
     <View style={styles.split}>
       <View style={styles.tree}>{shell}</View>
       <PreviewPane left={TREE_W} />
+      <FileOpsHost />
     </View>
+  );
+}
+
+// ＋：マイドライブ直下に作成・アップロード
+function AddMenu() {
+  const t = useTheme();
+  return (
+    <GlassMenu width={240} items={driveRootItems()}>
+      {(open) => (
+        <GlassButton radius={20} border={false} onPress={open} style={styles.searchBtn} accessibilityLabel="追加">
+          <Plus size={21} color={t.ink} strokeWidth={2} />
+        </GlassButton>
+      )}
+    </GlassMenu>
   );
 }
 
