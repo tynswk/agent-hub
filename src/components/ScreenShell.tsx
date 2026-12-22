@@ -5,6 +5,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLUMN_MAX, useControlsInset, useWindowSize } from '@/lib/layout';
 import { HEADER_H, useTheme } from '@/theme';
 
+// ヘッダの左右の余白。信号機が隠れていても角丸の分だけ wc.left が数 pt 残るので、これより狭めない
+const EDGE = 20;
+
 export function ScreenShell({
   title,
   right,
@@ -39,7 +42,7 @@ export function ScreenShell({
           style={[
             styles.titleRow,
             { paddingTop: insets.top },
-            wc.active && { paddingLeft: wc.left + 8 },
+            wc.active && { paddingLeft: Math.max(EDGE, wc.left + 8) },
           ]}
         >
           {typeof title === 'string' ? <Text style={[styles.title, { color: t.ink }]}>{title}</Text> : title}
@@ -66,7 +69,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
+    paddingHorizontal: EDGE,
   },
   title: { fontSize: 20, fontWeight: '700' },
 });

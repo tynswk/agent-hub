@@ -70,7 +70,7 @@ export function DropArea({ root, top, children }: DropAreaProps) {
     <NativeArea
       style={{ flex: 1 }}
       root={root ? native(root) : null}
-      top={top}
+      topInset={top}
       tint={t.fresh}
       onMove={(e) => {
         const { keys, into } = e.nativeEvent;

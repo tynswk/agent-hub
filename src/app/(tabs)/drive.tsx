@@ -1,6 +1,6 @@
 'use no memo';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronDown, FolderInput, Plus, Search, Trash2, X } from 'lucide-react-native';
+import { ChevronDown, Clock, FolderInput, FolderTree, Plus, Search, Trash2, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,7 +23,7 @@ import { driveUi, initDriveUi } from '@/lib/drive/data';
 import { driveRootItems, moveItems, trashItems } from '@/lib/drive/ops';
 import { clearSel, selStore } from '@/lib/drive/select';
 import { useFileOpeners } from '@/lib/drive/open';
-import { useLayoutClass } from '@/lib/layout';
+import { useLayoutClass, useWindowSize } from '@/lib/layout';
 import { fileLocation, pcTree } from '@/lib/pcTree';
 import { HEADER_H, useTheme } from '@/theme';
 
@@ -59,6 +59,8 @@ export default function DriveScreen() {
   const { openFile } = useFileOpeners();
   const insets = useSafeAreaInsets();
   const split = useLayoutClass() !== 'compact';
+  const { width } = useWindowSize();
+  const tight = (split ? TREE_W : width) < 400;
   const auth = authStore.useStore();
   const ui = driveUi.useStore();
   const params = useLocalSearchParams<{ id?: string; path?: string; pcRoot?: string; pcPath?: string }>();
@@ -120,12 +122,12 @@ export default function DriveScreen() {
           <Text style={[styles.place, { color: t.ink }]}>{Object.keys(sel.items).length} 件</Text>
         </View>
       ) : (
-        <GlassMenu selectedKey={place} width={190} items={places.map(({ key, label }) => ({
+        <GlassMenu selectedKey={place} width={190} style={styles.shrink} items={places.map(({ key, label }) => ({
           key, label, onSelect: () => { pcTree.set({ target: null }); fileLocation.set({ place: key }); },
         }))}>
           {(open) => (
             <Press mode="dim" onPress={open} style={styles.menu} accessibilityRole="button" accessibilityLabel={'場所、' + locationName}>
-              <Text style={[styles.place, { color: t.ink }]}>{locationName}</Text>
+              <Text style={[styles.place, styles.shrink, { color: t.ink }]} numberOfLines={1}>{locationName}</Text>
               <ChevronDown size={18} color={t.ink2} />
             </Press>
           )}
@@ -143,7 +145,7 @@ export default function DriveScreen() {
           </View>
         ) : canSearch ? (
           <View style={styles.rightRow}>
-            {!showSearch && place === 'google' && auth.status === 'in' ? <DriveMenu mode={ui.mode} /> : null}
+            {!showSearch && place === 'google' && auth.status === 'in' ? <DriveMenu mode={ui.mode} tight={tight} /> : null}
             {!showSearch && place === 'google' && auth.status === 'in' ? <AddMenu /> : null}
             <GlassButton
               radius={20}
@@ -195,8 +197,11 @@ function AddMenu() {
   );
 }
 
-function DriveMenu({ mode }: { mode: 'recent' | 'tree' }) {
+// tight：場所の名前と3つのボタンが並びきらない幅では、文字の代わりにアイコンだけにする
+function DriveMenu({ mode, tight }: { mode: 'recent' | 'tree'; tight: boolean }) {
   const t = useTheme();
+  const label = mode === 'recent' ? '最近の項目' : 'ツリー';
+  const Icon = mode === 'recent' ? Clock : FolderTree;
   return (
     <GlassMenu
       selectedKey={mode}
@@ -206,9 +211,13 @@ function DriveMenu({ mode }: { mode: 'recent' | 'tree' }) {
       ]}
       width={190}
     >
-      {(open) => (
+      {(open) => tight ? (
+        <GlassButton radius={20} border={false} onPress={open} style={styles.searchBtn} accessibilityLabel={'Google Driveの表示、' + label}>
+          <Icon size={19} color={t.ink} strokeWidth={2} />
+        </GlassButton>
+      ) : (
         <Press mode="dim" onPress={open} style={styles.menu} accessibilityRole="button" accessibilityLabel="Google Driveの表示">
-          <Text style={[styles.loginText, { color: t.ink }]}>{mode === 'recent' ? '最近の項目' : 'ツリー'}</Text>
+          <Text style={[styles.loginText, { color: t.ink }]}>{label}</Text>
           <ChevronDown size={16} color={t.ink2} />
         </Press>
       )}
@@ -234,6 +243,7 @@ const styles = StyleSheet.create({
   loginText: { fontSize: 16, fontWeight: '600' },
   menu: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5 },
   place: { fontSize: 20, fontWeight: '700' },
+  shrink: { flexShrink: 1, minWidth: 0 },
   rightRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   searchBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
 });

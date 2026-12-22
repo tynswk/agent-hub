@@ -24,7 +24,8 @@ public class FileDndModule: Module {
       ViewName("FileDndArea")
       Events("onMove", "onReceiving", "onFiles")
       Prop("root") { (view: FileDndArea, value: DropTarget?) in view.root = value }
-      Prop("top") { (view: FileDndArea, value: Double) in view.topInset = CGFloat(value) }
+      // "top" は React Native がレイアウトの位置として読み、一覧ごと下へずれるので使えない
+      Prop("topInset") { (view: FileDndArea, value: Double) in view.topInset = CGFloat(value) }
       Prop("tint") { (view: FileDndArea, value: UIColor) in view.tint = value }
     }
   }
