@@ -41,7 +41,6 @@ export const SIDEBAR_W = 300;
 const TIMING = { duration: 160, easing: Easing.out(Easing.cubic) };
 // 引き出しが開いたとき、奥の画面をどこまで縮めるか
 const BACK_SCALE = 0.95;
-const BACK_RADIUS = 22;
 
 // ready=緑、starting/loading=琥珀で明滅、busy=琥珀、stopped/unloaded=灰、error=赤
 function StatusDot({ kind }: { kind: DotKind }) {
@@ -334,7 +333,6 @@ export function SwipeDrawer({
     shadowOpacity: p.get() * 0.45,
   }));
   const back = useAnimatedStyle(() => ({
-    borderRadius: reduce ? 0 : Math.min(1, p.get() * 4) * BACK_RADIUS,
     transform: [{ scale: reduce ? 1 : 1 - p.get() * (1 - BACK_SCALE) }],
   }));
 
@@ -342,7 +340,7 @@ export function SwipeDrawer({
     <View style={styles.clip}>
       <GestureDetector gesture={pull}>
         <View style={styles.flex} collapsable={false}>
-          <Animated.View style={[styles.back, back]}>{children}</Animated.View>
+          <Animated.View style={[styles.flex, back]}>{children}</Animated.View>
         </View>
       </GestureDetector>
       {overlay ? (
@@ -376,7 +374,6 @@ export function SwipeDrawer({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   clip: { flex: 1, overflow: 'hidden', backgroundColor: '#000000' },
-  back: { flex: 1, overflow: 'hidden' },
   scrim: { backgroundColor: '#000000' },
   drawer: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRightWidth: StyleSheet.hairlineWidth, shadowColor: '#000000', shadowOffset: { width: 6, height: 0 }, shadowRadius: 24 },
   model: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 9, paddingRight: 8 },
