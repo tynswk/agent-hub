@@ -25,7 +25,7 @@ export type AreaProps = ViewProps & {
   tint: ColorValue;
   onMove: Ev<{ keys: string[]; target: string }>;
   onReceiving: Ev<object>;
-  onFiles: Ev<{ files: NativeFile[]; folders: string[][]; failed: number; dir: string; target: string }>;
+  onFiles: Ev<{ files: NativeFile[]; folders: string[][]; failed: number; reason?: string; dir: string; target: string }>;
 };
 
 const ok = Platform.OS === 'ios' && !!requireOptionalNativeModule('FileDnd');

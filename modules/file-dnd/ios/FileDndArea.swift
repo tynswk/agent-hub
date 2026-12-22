@@ -94,7 +94,7 @@ final class FileDndArea: ExpoView, UIDropInteractionDelegate {
     if let moving {
       onMove(["keys": moving.map(\.key), "target": found.key])
     } else {
-      receive(session.items.map(\.itemProvider), into: found.key)
+      receive(session, into: found.key)
     }
   }
 
@@ -173,8 +173,9 @@ final class FileDndArea: ExpoView, UIDropInteractionDelegate {
 
   // MARK: 外部ファイル
 
-  private func receive(_ providers: [NSItemProvider], into target: String) {
+  private func receive(_ session: UIDropSession, into target: String) {
     onReceiving([:])
+    let providers = session.items.map(\.itemProvider)
     let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
       .appendingPathComponent("file-dnd", isDirectory: true)
       .appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -183,14 +184,14 @@ final class FileDndArea: ExpoView, UIDropInteractionDelegate {
 
     for (index, provider) in providers.enumerated() {
       guard let type = Self.fileType(of: provider) else {
-        result.fail()
+        result.fail("種類が分かりません")
         continue
       }
       group.enter()
       // 渡される URL は完了ハンドラを抜けると消えるので、その場でキャッシュへ写す
-      provider.loadFileRepresentation(forTypeIdentifier: type) { url, _ in
+      provider.loadFileRepresentation(forTypeIdentifier: type) { url, error in
         defer { group.leave() }
-        guard let url else { return result.fail() }
+        guard let url else { return result.fail(error?.localizedDescription ?? "中身を受け取れません") }
         do {
           // 同名のファイルが混ざっても衝突しないよう、1件ずつ別の場所に置く
           let dir = base.appendingPathComponent(String(index), isDirectory: true)
@@ -199,17 +200,19 @@ final class FileDndArea: ExpoView, UIDropInteractionDelegate {
           try FileManager.default.copyItem(at: url, to: copy)
           try result.add(copy)
         } catch {
-          result.fail()
+          result.fail(error.localizedDescription)
         }
       }
     }
     group.notify(queue: .main) { [weak self] in
+      // 読み終わる前に解放されると読み込みが止まるので、ここまで持っておく
+      withExtendedLifetime((session, providers)) {}
       guard let self else {
         try? FileManager.default.removeItem(at: base)
         return
       }
       self.onFiles([
-        "files": result.files, "folders": result.folders, "failed": result.failed,
+        "files": result.files, "folders": result.folders, "failed": result.failed, "reason": result.reason,
         "dir": base.absoluteString, "target": target
       ])
     }
@@ -228,11 +231,13 @@ private final class Received: @unchecked Sendable {
   private(set) var files: [[String: Any]] = []
   private(set) var folders: [[String]] = []
   private(set) var failed = 0
+  private(set) var reason = ""
   private static let junk: Set<String> = [".DS_Store", "Thumbs.db", "desktop.ini"]
 
-  func fail() {
+  func fail(_ why: String) {
     lock.lock()
     failed += 1
+    if reason.isEmpty { reason = why }
     lock.unlock()
   }
 

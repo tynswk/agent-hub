@@ -31,6 +31,8 @@ const refOf = (it: Item) => {
   return { key: itemKey(it), parent: p ? locKey(p) : '' };
 };
 const NO_DRAG: Item[] = [];
+// 受け取りの終わりが届かないまま黙って終わらないように
+let waiting: ReturnType<typeof setTimeout> | undefined;
 
 export function DragRow({ item, target, folder, spring, menu, children }: DragRowProps) {
   const t = useTheme();
@@ -76,9 +78,14 @@ export function DropArea({ root, top, children }: DropAreaProps) {
         const list = keys.map((k) => items.get(k)).filter((it) => it != null);
         if (dest && list.length) void moveTo(topLevel(list), dest);
       }}
-      onReceiving={() => toast('読み込み中')}
+      onReceiving={() => {
+        toast('読み込み中');
+        clearTimeout(waiting);
+        waiting = setTimeout(() => toast('ファイルの中身がまだ届いていません'), 15_000);
+      }}
       onFiles={async (e) => {
-        const { files, folders, failed, dir, target } = e.nativeEvent;
+        clearTimeout(waiting);
+        const { files, folders, failed, reason, dir, target } = e.nativeEvent;
         const dest = locs.get(target);
         try {
           if (dest && (files.length || folders.length)) {
@@ -90,7 +97,11 @@ export function DropArea({ root, top, children }: DropAreaProps) {
               folders,
             );
           }
-          if (failed) toast(`${failed} 件を読み込めませんでした`);
+          if (failed) toast(`${failed} 件を読み込めませんでした${reason ? `（${reason}）` : ''}`);
+          else if (!dest) toast('落とした先のフォルダが分かりませんでした');
+          else if (!files.length && !folders.length) toast('受け取ったファイルが空でした');
+        } catch (err) {
+          toast(`アップロードできませんでした（${err instanceof Error ? err.message.slice(0, 120) : String(err)}）`);
         } finally {
           await FileSystem.deleteAsync(dir, { idempotent: true }).catch(() => undefined);
         }
