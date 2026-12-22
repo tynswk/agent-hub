@@ -8,14 +8,14 @@ import { useTheme } from '@/theme';
 
 export type ToastAction = { label: string; onPress: () => void };
 type Listener = (msg: string, action?: ToastAction) => void;
-let listener: Listener | null = null;
+const listeners = new Set<Listener>(); // ウインドウごとに1つ
 
 // どこからでも呼べる（コンポーネントの外からも）。action を渡すと右に操作ボタンが付く（表示は少し長め）
 export function toast(msg: string, action?: ToastAction) {
-  listener?.(msg, action);
+  listeners.forEach((show) => show(msg, action));
 }
 
-// ルートに 1 つだけ置く。上から小さく出て、2.2 秒（操作つきは 5 秒）で戻る。
+// 各ウインドウのルートに 1 つ置く。上から小さく出て、2.2 秒（操作つきと長い文は 5 秒）で戻る。
 export function ToastHost() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
@@ -28,15 +28,16 @@ export function ToastHost() {
     const hide = () => {
       y.value = withTiming(-120, { duration: 150, easing: Easing.out(Easing.cubic) });
     };
-    listener = (m, a) => {
+    const show: Listener = (m, a) => {
       setMsg(m);
       setAction(a);
       y.value = withTiming(0, { duration: 150, easing: Easing.out(Easing.cubic) });
       if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(hide, a ? 5000 : 2200);
+      timer.current = setTimeout(hide, a || m.length > 40 ? 5000 : 2200);
     };
+    listeners.add(show);
     return () => {
-      listener = null;
+      listeners.delete(show);
     };
   }, [y]);
 

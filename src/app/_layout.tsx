@@ -1,5 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet } from 'react-native';
@@ -38,6 +39,9 @@ ErrorUtils.setGlobalHandler((e, isFatal) => {
   else pendingFatal = e;
 });
 
+// expo-router がスプラッシュを消すのはアプリ全体で1回だけ。2枚目以降のウインドウは自分で消す
+let windowsOpened = 0;
+
 export default function RootLayout() {
   const t = useTheme();
   const [fatal, setFatal] = useState<unknown>(pendingFatal);
@@ -54,6 +58,12 @@ export default function RootLayout() {
     void initAuth();
     initOffline();
     return startOtaWatcher();
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'ios' || windowsOpened++ === 0) return;
+    const id = requestAnimationFrame(() => SplashScreen.hide());
+    return () => cancelAnimationFrame(id);
   }, []);
 
   if (fatal) return <ErrorScreen error={fatal} />;

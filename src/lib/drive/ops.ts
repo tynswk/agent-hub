@@ -111,7 +111,7 @@ async function pick(from: 'files' | 'photos'): Promise<Picked[]> {
     }));
   } catch (e) {
     console.warn('pick', e);
-    toast('選べませんでした');
+    toast(`選べませんでした（${e instanceof Error ? e.message.slice(0, 120) : String(e)}）`);
     return [];
   }
 }
@@ -179,7 +179,10 @@ export async function uploadFiles(src: LocSrc, picked: Picked[], folders: string
     }
   }
   void refresh(loc);
-  if (bad) toast(`${bad} 件をアップロードできませんでした（${failText(lastError, '通信エラー')}）`);
+  if (bad) {
+    const why = lastError instanceof Error ? lastError.message.slice(0, 120) : '';
+    toast(`${bad} 件をアップロードできませんでした（${failText(lastError, why || '通信エラー')}）`);
+  }
   else if (done) toast(done === 1 ? 'アップロードしました' : `${done} 件をアップロードしました`);
   else if (folders.length) toast('フォルダを作成しました');
 }
