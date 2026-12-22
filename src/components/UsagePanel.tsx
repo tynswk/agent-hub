@@ -7,7 +7,10 @@ import {
   type Credit,
   creditUi,
   fmtCredit,
+  fmtCu,
+  fmtCuLeft,
   fmtReset,
+  useColab,
   useCredits,
   useLimits,
 } from '@/lib/sessions';
@@ -18,6 +21,8 @@ export function UsagePanel() {
   const t = useTheme();
   const lq = useLimits();
   const cq = useCredits();
+  const colab = useColab();
+  const cu = colab.data;
   const { loading } = creditUi.useStore();
   const rule = { borderBottomColor: t.glassBrd };
 
@@ -86,6 +91,34 @@ export function UsagePanel() {
           </View>
         );
       })}
+      <View style={[styles.card, rule]}>
+        <Text style={[styles.name, { color: t.ink }]}>Colab</Text>
+        {colab.isPending ? (
+          <SkeletonGate>
+            <View style={styles.credit}>
+              <Skeleton width={76} height={22} />
+            </View>
+          </SkeletonGate>
+        ) : (
+          <>
+            <Text style={[styles.amount, { color: cu ? t.ink : t.ink2 }]} numberOfLines={1}>
+              {fmtCu(cu)}
+            </Text>
+            {cu && cu.rate > 0 ? (
+              <>
+                <Text style={[styles.line, { color: t.ink }]}>
+                  <Text style={{ color: t.ink2 }}>消費　</Text>
+                  {cu.rate.toFixed(2)} CU/時
+                </Text>
+                <Text style={[styles.line, { color: t.ink }]}>
+                  <Text style={{ color: t.ink2 }}>あと　</Text>
+                  {fmtCuLeft(cu)}
+                </Text>
+              </>
+            ) : null}
+          </>
+        )}
+      </View>
     </View>
   );
 }

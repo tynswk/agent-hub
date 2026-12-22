@@ -18,6 +18,7 @@ import { UsagePanel } from '@/components/UsagePanel';
 import { ApiError, apiGet } from '@/lib/api';
 import { PaneCtx, useLayoutClass, useRecentlyResized, useWindowSize } from '@/lib/layout';
 import {
+  COLAB_SHEET,
   CREDITS_META,
   CREDIT_SHEET,
   creditUi,
@@ -34,6 +35,9 @@ import {
   sessUi,
   toggleSession,
   fmtCredit,
+  fmtCu,
+  fmtCuRate,
+  useColab,
   useCredits,
   useLimits,
   useSessions,
@@ -188,6 +192,7 @@ export default function SessionsScreen() {
   const q = useSessions();
   const lq = useLimits();
   const cq = useCredits();
+  const colab = useColab();
   const { loading: creditLoading } = creditUi.useStore();
   const { pending, starting } = sessUi.useStore();
   const [refreshing, setRefreshing] = useState(false);
@@ -249,6 +254,7 @@ export default function SessionsScreen() {
   const onRefresh = async () => {
     setRefreshing(true);
     void refreshCredits();
+    void colab.refetch();
     await Promise.allSettled([q.refetch(), lq.refetch()]);
     setRefreshing(false);
   };
@@ -329,6 +335,32 @@ export default function SessionsScreen() {
           </Press>
         );
       })}
+      <Press
+        mode="dim"
+        style={styles.lim}
+        onPress={() => {
+          limSheet.set({ id: COLAB_SHEET });
+          router.push('/limit');
+        }}
+      >
+        <Text style={[styles.limNm, { color: t.ink }]} numberOfLines={1}>
+          Colab
+        </Text>
+        {colab.isPending ? (
+          <SkeletonGate>
+            <View style={styles.creditSkel}>
+              <Skeleton width={40} height={14} />
+            </View>
+          </SkeletonGate>
+        ) : (
+          <Text style={[styles.credit, { color: colab.data ? t.ink : t.ink2 }]} numberOfLines={1}>
+            {fmtCu(colab.data)}
+          </Text>
+        )}
+        <Text style={[styles.limSub, { color: t.fresh }]} numberOfLines={1}>
+          {fmtCuRate(colab.data) || ' '}
+        </Text>
+      </Press>
     </View>
   );
 

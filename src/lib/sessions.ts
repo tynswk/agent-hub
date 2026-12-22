@@ -28,6 +28,17 @@ export const CREDITS_META = [
 export type CreditId = (typeof CREDITS_META)[number]['id'];
 export const CREDIT_SHEET = 'credit:';
 
+// Colab の計算ユニット。rate は1時間あたりの消費で、動いていなければ 0
+export type Colab = { balance: number; rate: number; fetched_at: number };
+export const COLAB_SHEET = 'colab';
+export const fmtCu = (c: Colab | undefined) => (c ? `${Math.floor(c.balance)} CU` : '—');
+export const fmtCuRate = (c: Colab | undefined) => (c && c.rate > 0 ? `−${c.rate.toFixed(1)}/時` : '');
+export function fmtCuLeft(c: Colab | undefined) {
+  if (!c || c.rate <= 0) return '—';
+  const h = c.balance / c.rate;
+  return h < 1 ? `約${Math.round(h * 60)}分` : `約${Math.floor(h)}時間`;
+}
+
 export function fmtCredit(c: Credit | null | undefined) {
   if (!c) return '—';
   if (c.currency === 'USD') return '$' + c.amount.toFixed(2);
@@ -80,6 +91,15 @@ const limitsQuery = {
 export function useCredits() {
   return useQuery({ ...limitsQuery, select: (d) => d.credits ?? null });
 }
+// 取得に7秒ほどかかるので、ほかの枠とは別に取る
+export function useColab() {
+  return useQuery({
+    queryKey: ['sess', 'colab'],
+    queryFn: () => apiGet<Colab>('/api/limits/colab'),
+    staleTime: 60_000,
+    retry: false,
+  });
+}
 export function useLimits() {
   return useQuery({
     ...limitsQuery,
@@ -93,7 +113,11 @@ export function useLimits() {
   });
 }
 export const reloadSessions = () => queryClient.refetchQueries({ queryKey: ['sess', 'list'] });
-export const reloadLimits = () => queryClient.refetchQueries({ queryKey: ['sess', 'limits'] });
+export const reloadLimits = () =>
+  Promise.all([
+    queryClient.refetchQueries({ queryKey: ['sess', 'limits'] }),
+    queryClient.refetchQueries({ queryKey: ['sess', 'colab'] }),
+  ]);
 
 // クレジットは取得に Chrome を起動する（30〜50秒）ので、引っ張って更新したときだけ取りに行く
 export const creditUi = createStore({ loading: false });
