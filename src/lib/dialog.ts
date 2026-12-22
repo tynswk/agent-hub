@@ -1,8 +1,8 @@
 import { Alert, Platform } from 'react-native';
 
 // 確認ダイアログ（OK で true）。Web は window.confirm（RN の Alert は Web で何もしない）
-export function askConfirm(title: string, message: string, okLabel: string): Promise<boolean> {
-  if (Platform.OS === 'web') return Promise.resolve(window.confirm(`${title}\n${message}`));
+export function askConfirm(title: string, message: string | undefined, okLabel: string): Promise<boolean> {
+  if (Platform.OS === 'web') return Promise.resolve(window.confirm(message ? `${title}\n${message}` : title));
   return new Promise((resolve) => {
     Alert.alert(
       title,

@@ -1,10 +1,12 @@
 import { router } from 'expo-router';
+import { ChevronRight } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { type KeyboardTypeOptions, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Field } from '@/components/Form';
 import { Loader } from '@/components/Loader';
 import { PillSegment } from '@/components/PillSegment';
+import { Press } from '@/components/Press';
 import { SheetHeader, SheetSurface, useSheetHeaderHeight } from '@/components/SheetHeader';
 import { type ApproveMode, chatUi, patchSettings } from '@/lib/chat';
 import { askConfirm } from '@/lib/dialog';
@@ -102,6 +104,7 @@ function NumInput({
 }
 
 export default function ChatSettingsSheet() {
+  const t = useTheme();
   const insets = useSafeAreaInsets();
   const headerH = useSheetHeaderHeight();
   const { settings: s } = chatUi.useStore();
@@ -139,6 +142,11 @@ export default function ChatSettingsSheet() {
               />
             </View>
           </Field>
+          <Press mode="dim" onPress={() => router.push('/chat-prompt')} accessibilityLabel="システムプロンプト">
+            <Row label="システムプロンプト">
+              <ChevronRight size={18} color={t.ink2} />
+            </Row>
+          </Press>
           <Toggle label="ツールの使用" value={!!s.mcp} onChange={(v) => patch({ mcp: v })} />
           <Toggle label="思考を表示" value={!!s.show} onChange={(v) => patch({ show: v })} />
           <Toggle label="数式を描画" value={!!s.math} onChange={(v) => patch({ math: v })} />

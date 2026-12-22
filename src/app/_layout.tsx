@@ -135,6 +135,16 @@ export default function RootLayout() {
               }}
             />
             <Stack.Screen
+              name="chat-prompt"
+              options={{
+                presentation: SHEET_PRESENTATION,
+                animation: Platform.OS === 'ios' ? undefined : 'slide_from_bottom',
+                sheetAllowedDetents: [0.95],
+                sheetGrabberVisible: true,
+                contentStyle: { backgroundColor: Platform.OS === 'ios' ? 'transparent' : t.paper2 },
+              }}
+            />
+            <Stack.Screen
               name="viewer"
               options={{
                 presentation: 'fullScreenModal',
