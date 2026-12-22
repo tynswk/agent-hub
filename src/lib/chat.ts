@@ -85,7 +85,11 @@ export type HubIn =
   | { type: 'haptic'; kind: string }
   | { type: 'context'; chatId: string; parts: ContextParts | null }
   | { type: 'swipe' }
+  | HubDrag
   | { type: 'hscroll'; on: boolean };
+
+// 画面の中での右へのドラッグ。x は動いた量（px）、vx は速さ（px/ms。v は版番号なので使えない）
+export type HubDrag = { type: 'drag'; phase: 'start' | 'move' | 'end' | 'cancel'; x: number; vx: number };
 
 // 文脈の内訳（トークン数）。合計との差がツール定義と書式
 export type ContextParts = { user: number; answer: number; think: number; tool: number };
@@ -174,6 +178,12 @@ export function parseHubIn(raw: unknown): HubIn | null {
     }
     case 'swipe':
       return { type: 'swipe' };
+    case 'drag': {
+      const phase = str(m.phase);
+      if (phase !== 'start' && phase !== 'move' && phase !== 'end' && phase !== 'cancel') return null;
+      const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+      return { type: 'drag', phase, x: n(m.x), vx: n(m.vx) };
+    }
     case 'hscroll':
       return { type: 'hscroll', on: m.on === true };
     default:

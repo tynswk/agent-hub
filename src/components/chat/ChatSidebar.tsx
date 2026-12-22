@@ -24,6 +24,7 @@ import { Press } from '@/components/Press';
 import { ScreenShell } from '@/components/ScreenShell';
 import {
   type DotKind,
+  type HubDrag,
   type HubStatus,
   dotKind,
   isStarting,
@@ -38,6 +39,9 @@ import { BAR_H, HEADER_H, useTheme } from '@/theme';
 
 export const SIDEBAR_W = 300;
 const TIMING = { duration: 160, easing: Easing.out(Easing.cubic) };
+// 引き出しが開いたとき、奥の画面をどこまで縮めるか
+const BACK_SCALE = 0.95;
+const BACK_RADIUS = 22;
 
 // ready=緑、starting/loading=琥珀で明滅、busy=琥珀、stopped/unloaded=灰、error=赤
 function StatusDot({ kind }: { kind: DotKind }) {
@@ -185,7 +189,15 @@ export function SidebarBody({
   );
 }
 
-export type DrawerHandle = { open: () => void; close: () => void; toggle: () => void };
+export type DrawerHandle = {
+  open: () => void;
+  close: () => void;
+  toggle: () => void;
+  // WebView・iframe の中のドラッグ。アプリ側のジェスチャが取れなかったときに、こちらで指に付ける
+  drag: (d: HubDrag) => void;
+  // 指の位置を送ってこない画面からの合図
+  swipe: () => void;
+};
 
 // main の上に左から重ねる引き出し。main のどこからでも右へのスワイプで、指に付いて開く。
 // drawer が null のとき（広い幅）は重ねず、スワイプは onSwipe だけを呼ぶ（常設の列を出すのに使う）
@@ -217,6 +229,10 @@ export function SwipeDrawer({
   const openRef = useRef(false);
   const p = useSharedValue(0);
   const start = useSharedValue(0);
+  const from = useSharedValue(0);
+  const pulling = useSharedValue(false); // アプリ側のジェスチャで引き出している間
+  const paged = useRef(false); // 画面から届くドラッグで引き出している間
+  const reduce = useReducedMotion();
 
   const settle = (v: boolean) => {
     openRef.current = v;
@@ -231,6 +247,30 @@ export function SwipeDrawer({
     open: () => go(true),
     close: () => go(false),
     toggle: () => go(!openRef.current),
+    drag: (d) => {
+      if (!overlay) return;
+      if (d.phase === 'start') {
+        if (openRef.current || pulling.get()) return;
+        paged.current = true;
+        Keyboard.dismiss();
+        start.set(p.get());
+        return;
+      }
+      if (!paged.current) return;
+      if (pulling.get()) {
+        paged.current = false;
+        return;
+      }
+      if (d.phase === 'move') {
+        p.set(Math.max(0, Math.min(1, start.get() + d.x / w)));
+        return;
+      }
+      paged.current = false;
+      go(d.phase === 'end' && d.vx > -0.2 && (d.x > w * 0.35 || d.vx > 0.45));
+    },
+    swipe: () => {
+      if (!paged.current && !pulling.get()) go(true);
+    },
   }));
   useEffect(() => {
     if (overlay) return;
@@ -246,13 +286,16 @@ export function SwipeDrawer({
     activeOffsetX: 14,
     failOffsetX: -10,
     failOffsetY: [-14, 14],
-    onActivate: () => {
+    onActivate: (e) => {
       'worklet';
-      if (overlay) scheduleOnRN(hideKeyboard);
+      if (!overlay) return;
+      pulling.set(true);
+      from.set(p.get() - e.translationX / w);
+      scheduleOnRN(hideKeyboard);
     },
     onUpdate: (e) => {
       'worklet';
-      if (overlay) p.set(Math.max(0, Math.min(1, e.translationX / w)));
+      if (overlay) p.set(Math.max(0, Math.min(1, from.get() + e.translationX / w)));
     },
     onDeactivate: (e) => {
       'worklet';
@@ -261,6 +304,7 @@ export function SwipeDrawer({
         if (yes) scheduleOnRN(fireSwipe);
         return;
       }
+      pulling.set(false);
       p.set(withTiming(yes ? 1 : 0, TIMING));
       if (yes) scheduleOnRN(settle, true);
     },
@@ -285,13 +329,20 @@ export function SwipeDrawer({
   });
 
   const scrim = useAnimatedStyle(() => ({ opacity: p.get() * 0.55 }));
-  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: (p.get() - 1) * (w + 1) }] }));
+  const slide = useAnimatedStyle(() => ({
+    transform: [{ translateX: (p.get() - 1) * (w + 1) }],
+    shadowOpacity: p.get() * 0.45,
+  }));
+  const back = useAnimatedStyle(() => ({
+    borderRadius: reduce ? 0 : Math.min(1, p.get() * 4) * BACK_RADIUS,
+    transform: [{ scale: reduce ? 1 : 1 - p.get() * (1 - BACK_SCALE) }],
+  }));
 
   return (
     <View style={styles.clip}>
       <GestureDetector gesture={pull}>
         <View style={styles.flex} collapsable={false}>
-          {children}
+          <Animated.View style={[styles.back, back]}>{children}</Animated.View>
         </View>
       </GestureDetector>
       {overlay ? (
@@ -324,9 +375,10 @@ export function SwipeDrawer({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  clip: { flex: 1, overflow: 'hidden' },
+  clip: { flex: 1, overflow: 'hidden', backgroundColor: '#000000' },
+  back: { flex: 1, overflow: 'hidden' },
   scrim: { backgroundColor: '#000000' },
-  drawer: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRightWidth: StyleSheet.hairlineWidth },
+  drawer: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRightWidth: StyleSheet.hairlineWidth, shadowColor: '#000000', shadowOffset: { width: 6, height: 0 }, shadowRadius: 24 },
   model: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 9, paddingRight: 8 },
   name: { flexShrink: 1, fontSize: 15, fontWeight: '700' },
   dot: { width: 8, height: 8, borderRadius: 4 },

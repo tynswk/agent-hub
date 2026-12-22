@@ -39,10 +39,7 @@ export default function ChatScreen() {
   const drawer = useRef<DrawerHandle>(null);
   const [docked, setDocked] = useState(true);
   const [hscroll, setHscroll] = useState(false);
-  const openSidebar = useCallback(() => {
-    if (compact) drawer.current?.open();
-    else setDocked(true);
-  }, [compact]);
+  const showDocked = useCallback(() => setDocked(true), []);
 
   // ---- 前面かつ AppState active のときだけ状態を取る。前面復帰・タブ再表示で resume
   const [focused, setFocused] = useState(false);
@@ -109,7 +106,8 @@ export default function ChatScreen() {
 
   const onMessage = useCallback(
     (msg: HubIn) => {
-      if (msg.type === 'swipe') return openSidebar();
+      if (msg.type === 'drag') return drawer.current?.drag(msg);
+      if (msg.type === 'swipe') return compact ? drawer.current?.swipe() : setDocked(true);
       if (msg.type === 'hscroll') return setHscroll(msg.on);
       handleHubMessage(msg);
       if (msg.type === 'ready') {
@@ -117,7 +115,7 @@ export default function ChatScreen() {
         post(insetsMsg.current);
       }
     },
-    [post, openSidebar],
+    [post, compact],
   );
 
   const onReset = useCallback(() => {
@@ -164,7 +162,7 @@ export default function ChatScreen() {
         <SwipeDrawer
           ref={drawer}
           locked={hscroll || (!compact && docked)}
-          onSwipe={openSidebar}
+          onSwipe={showDocked}
           drawer={
             compact ? (
               <SidebarBody status={status.data} failed={status.isError} onPicked={() => drawer.current?.close()} />
