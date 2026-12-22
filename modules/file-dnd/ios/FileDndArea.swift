@@ -92,7 +92,8 @@ final class FileDndArea: ExpoView, UIDropInteractionDelegate {
     finish()
     guard let found else { return }
     if let moving {
-      onMove(["keys": moving.map(\.key), "target": found.key])
+      // "target" は React Native が部品の番号で上書きするので使えない
+      onMove(["keys": moving.map(\.key), "into": found.key])
     } else {
       receive(session, into: found.key)
     }
@@ -205,7 +206,7 @@ final class FileDndArea: ExpoView, UIDropInteractionDelegate {
       }
     }
     group.notify(queue: .main) { [weak self] in
-      // 読み終わる前に解放されると読み込みが止まるので、ここまで持っておく
+      // 読み終わるまで提供元を持っておく
       withExtendedLifetime((session, providers)) {}
       guard let self else {
         try? FileManager.default.removeItem(at: base)
@@ -213,7 +214,7 @@ final class FileDndArea: ExpoView, UIDropInteractionDelegate {
       }
       self.onFiles([
         "files": result.files, "folders": result.folders, "failed": result.failed, "reason": result.reason,
-        "dir": base.absoluteString, "target": target
+        "dir": base.absoluteString, "into": target
       ])
     }
   }

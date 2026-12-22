@@ -7,6 +7,7 @@ export type NativeMenuItem = { key: string; label: string; danger?: boolean; sep
 export type NativeTarget = { key: string; chain: string[] };
 export type NativeFile = { uri: string; name: string; size: number; dirs: string[] };
 
+// イベントに target という名前は使えない（React Native が部品の番号で上書きする）
 type Ev<T> = (e: { nativeEvent: T }) => void;
 export type RowProps = ViewProps & {
   drag: DragRef[]; // つかむもの（選択中の行なら選択全体）。空ならつかめない
@@ -23,9 +24,9 @@ export type AreaProps = ViewProps & {
   root: NativeTarget | null;
   top: number;
   tint: ColorValue;
-  onMove: Ev<{ keys: string[]; target: string }>;
+  onMove: Ev<{ keys: string[]; into: string }>;
   onReceiving: Ev<object>;
-  onFiles: Ev<{ files: NativeFile[]; folders: string[][]; failed: number; reason?: string; dir: string; target: string }>;
+  onFiles: Ev<{ files: NativeFile[]; folders: string[][]; failed: number; reason?: string; dir: string; into: string }>;
 };
 
 const ok = Platform.OS === 'ios' && !!requireOptionalNativeModule('FileDnd');

@@ -73,10 +73,11 @@ export function DropArea({ root, top, children }: DropAreaProps) {
       top={top}
       tint={t.fresh}
       onMove={(e) => {
-        const { keys, target } = e.nativeEvent;
-        const dest = locs.get(target);
+        const { keys, into } = e.nativeEvent;
+        const dest = locs.get(into);
         const list = keys.map((k) => items.get(k)).filter((it) => it != null);
         if (dest && list.length) void moveTo(topLevel(list), dest);
+        else toast('移動先が分かりませんでした');
       }}
       onReceiving={() => {
         toast('読み込み中');
@@ -85,8 +86,8 @@ export function DropArea({ root, top, children }: DropAreaProps) {
       }}
       onFiles={async (e) => {
         clearTimeout(waiting);
-        const { files, folders, failed, reason, dir, target } = e.nativeEvent;
-        const dest = locs.get(target);
+        const { files, folders, failed, reason, dir, into } = e.nativeEvent;
+        const dest = locs.get(into);
         try {
           if (dest && (files.length || folders.length)) {
             await uploadFiles(
