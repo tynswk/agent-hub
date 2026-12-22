@@ -1,7 +1,7 @@
 'use no memo';
 // チャットのサイドバー：モデルの状態と起動・停止、設定、新規チャット、履歴
 import { router } from 'expo-router';
-import { Power, SlidersHorizontal, SquarePen } from 'lucide-react-native';
+import { Power, RotateCw, SlidersHorizontal, SquarePen } from 'lucide-react-native';
 import { type ReactNode, type Ref, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
@@ -22,7 +22,17 @@ import { GlassButton } from '@/components/Glass';
 import { Loader } from '@/components/Loader';
 import { Press } from '@/components/Press';
 import { ScreenShell } from '@/components/ScreenShell';
-import { type DotKind, type HubStatus, dotKind, isStarting, isUp, newChat, startHub, stopHub } from '@/lib/chat';
+import {
+  type DotKind,
+  type HubStatus,
+  dotKind,
+  isStarting,
+  isUp,
+  newChat,
+  reloadHub,
+  startHub,
+  stopHub,
+} from '@/lib/chat';
 import { PaneCtx, useWindowSize } from '@/lib/layout';
 import { BAR_H, HEADER_H, useTheme } from '@/theme';
 
@@ -77,6 +87,49 @@ function PowerButton({ status }: { status?: HubStatus }) {
   );
 }
 
+const perGb = (label: string, a: number, b: number | null, mid = '/') =>
+  `${label} ${a.toFixed(1)}` + (b != null ? ` ${mid} ${b.toFixed(1)} GB` : ' GB');
+
+// 読み込む前は必要なRAMと空き、一部しか載っていない間はその量と載せ直しのボタン。全部載っている間は出さない
+function MemoryRow({ status }: { status?: HubStatus }) {
+  const t = useTheme();
+  const [sending, setSending] = useState(false);
+  const m = status?.memory;
+  if (!status || !m) return null;
+  const up = isUp(status.state);
+  if (up ? !m.partial && !sending : isStarting(status.state)) return null;
+  const short = up || (m.need != null && m.free < m.need);
+  return (
+    <View style={styles.mem}>
+      <View style={styles.memText}>
+        <Text style={[styles.memLine, { color: short ? t.fresh : t.ink2 }]} numberOfLines={1}>
+          {up ? perGb('RAM', m.loaded ?? 0, m.experts) : perGb('RAM 空き', m.free, m.need, '/ 必要')}
+        </Text>
+        {!up && m.gpu_free != null ? (
+          <Text style={[styles.memLine, { color: t.ink2 }]} numberOfLines={1}>
+            {perGb('GPU 空き', m.gpu_free, m.gpu_total)}
+          </Text>
+        ) : null}
+      </View>
+      {up ? (
+        <GlassButton
+          radius={18}
+          fill={t.field}
+          disabled={sending || status.state === 'busy'}
+          onPress={() => {
+            setSending(true);
+            void reloadHub().finally(() => setSending(false));
+          }}
+          style={styles.reload}
+          accessibilityLabel="モデルを読み込み直す"
+        >
+          {sending ? <Loader size={16} color={t.fresh} /> : <RotateCw size={17} color={t.ink} strokeWidth={2} />}
+        </GlassButton>
+      ) : null}
+    </View>
+  );
+}
+
 export function SidebarBody({
   status,
   failed,
@@ -114,6 +167,7 @@ export function SidebarBody({
       }
     >
       <View style={[styles.flex, { paddingTop: insets.top + HEADER_H }]}>
+        <MemoryRow status={status} />
         <Press
           onPress={() => {
             newChat();
@@ -278,6 +332,10 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4 },
   right: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   btn: { width: 40, height: 40, borderRadius: 20 },
+  mem: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 18, paddingVertical: 4 },
+  memText: { flex: 1, minWidth: 0, gap: 2 },
+  memLine: { fontSize: 13, fontVariant: ['tabular-nums'] },
+  reload: { width: 36, height: 36, borderRadius: 18 },
   new: { height: 50, flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 18 },
   newText: { fontSize: 15.5, fontWeight: '600' },
 });

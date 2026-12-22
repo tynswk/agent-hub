@@ -20,6 +20,20 @@ export type HubStatus = {
   context: { used: number | null; max: number } | null;
   tok_s?: number | null;
   error: string | null;
+  // 古い Host では無い
+  memory?: HubMemory;
+};
+// 単位は GiB。取れないものは null
+export type HubMemory = {
+  need: number | null;
+  free: number;
+  // モデルのうちRAMに置く部分の大きさと、実際に載っている量
+  experts: number | null;
+  loaded: number | null;
+  // 載りきらず、残りをSSDから読みながら動いている
+  partial: boolean;
+  gpu_free: number | null;
+  gpu_total: number | null;
 };
 // ヘッダの点の種類
 export type DotKind = 'ready' | 'starting' | 'busy' | 'stopped' | 'error';
@@ -464,14 +478,21 @@ export async function startHub() {
   }
 }
 
-export async function stopHub() {
+export async function stopHub(): Promise<boolean> {
   try {
     await apiSend('POST', '/strata/hub/stop');
+    return true;
   } catch (e) {
     toast(e instanceof ApiError && e.status === 409 ? '生成中です' : hubErrorText(e, '停止できませんでした'));
+    return false;
   } finally {
     void refreshStatus();
   }
+}
+
+// モデルを降ろして載せ直す（RAMに載る量は読み込むときの空きで決まるため）
+export async function reloadHub() {
+  if (await stopHub()) await startHub();
 }
 
 // ---- 送信（停止中は起動して ready になってから送る）
