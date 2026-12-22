@@ -35,7 +35,7 @@ import {
   stopHub,
 } from '@/lib/chat';
 import { PaneCtx, useWindowSize } from '@/lib/layout';
-import { BAR_H, HEADER_H, useTheme } from '@/theme';
+import { BAR_H, HEADER_H, type Theme, useTheme } from '@/theme';
 
 export const SIDEBAR_W = 300;
 const TIMING = { duration: 160, easing: Easing.out(Easing.cubic) };
@@ -90,10 +90,15 @@ function PowerButton({ status }: { status?: HubStatus }) {
   );
 }
 
-const perGb = (label: string, a: number, b: number | null, mid = '/') =>
-  `${label} ${a.toFixed(1)}` + (b != null ? ` ${mid} ${b.toFixed(1)} GB` : ' GB');
+const gbOf = (a: number, b: number | null) => (b != null ? `${a.toFixed(1)} / ${b.toFixed(1)} GB` : `${a.toFixed(1)} GB`);
 
-// 読み込む前は必要なRAMと空き、一部しか載っていない間はその量と載せ直しのボタン。全部載っている間は出さない
+// 載せられる量の段階（GiB）。全部で緑、よく使う分が載れば琥珀、それ未満は赤。起動時は HEADROOM を空けて載せる
+const HEADROOM = 2;
+const ENOUGH = 8;
+const fitColor = (t: Theme, fit: number, all: number | null) =>
+  all != null && fit >= all * 0.99 ? t.green : fit >= ENOUGH ? t.fresh : t.red;
+
+// 読み込む前はRAMとVRAMの空き、一部しか載っていない間はその量と載せ直しのボタン。全部載っている間は出さない
 function MemoryRow({ status }: { status?: HubStatus }) {
   const t = useTheme();
   const [sending, setSending] = useState(false);
@@ -101,16 +106,17 @@ function MemoryRow({ status }: { status?: HubStatus }) {
   if (!status || !m) return null;
   const up = isUp(status.state);
   if (up ? !m.partial && !sending : isStarting(status.state)) return null;
-  const short = up || (m.need != null && m.free < m.need);
+  const fit = up ? (m.loaded ?? 0) : m.free - HEADROOM;
   return (
     <View style={styles.mem}>
       <View style={styles.memText}>
-        <Text style={[styles.memLine, { color: short ? t.fresh : t.ink2 }]} numberOfLines={1}>
-          {up ? perGb('RAM', m.loaded ?? 0, m.experts) : perGb('RAM 空き', m.free, m.need, '/ 必要')}
+        <Text style={[styles.memLine, { color: t.ink2 }]} numberOfLines={1}>
+          {up ? 'RAM ' : 'RAM 空き '}
+          <Text style={{ color: fitColor(t, fit, m.experts) }}>{up ? gbOf(m.loaded ?? 0, m.experts) : gbOf(m.free, null)}</Text>
         </Text>
         {!up && m.gpu_free != null ? (
           <Text style={[styles.memLine, { color: t.ink2 }]} numberOfLines={1}>
-            {perGb('GPU 空き', m.gpu_free, m.gpu_total)}
+            VRAM 空き {gbOf(m.gpu_free, m.gpu_total)}
           </Text>
         ) : null}
       </View>
