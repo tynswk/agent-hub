@@ -2,7 +2,9 @@
 import { type ReactElement, useEffect, useRef, useState } from 'react';
 import { GlassMenu, type Anchor, type GlassMenuHandle, type MenuItem } from '@/components/GlassMenu';
 import type { DFile } from '@/lib/drive/api';
+import type { Item } from '@/lib/drive/items';
 import { manageItems } from '@/lib/drive/ops';
+import { selStore } from '@/lib/drive/select';
 import { canSave, toggleOffline, useOfflineRow } from '@/lib/drive/offline';
 
 export function offlineItem(f: DFile, on: boolean): MenuItem {
@@ -14,9 +16,10 @@ export function offlineItem(f: DFile, on: boolean): MenuItem {
 }
 
 // ファイル行のメニュー項目（Web・iOS・Android 共通）。オフライン保存は native のみ（canSave）
-export function driveFileItems(f: DFile, offlineOn: boolean): MenuItem[] {
-  const base = canSave(f) ? [offlineItem(f, offlineOn)] : [];
-  return [...base, ...manageItems({ kind: 'drive', f }, base.length > 0)];
+export function driveFileItems(it: Extract<Item, { kind: 'drive' }>, offlineOn: boolean): MenuItem[] {
+  const { f } = it;
+  const base = canSave(f) && !selStore.get().on ? [offlineItem(f, offlineOn)] : [];
+  return [...base, ...manageItems(it, base.length > 0)];
 }
 
 export function useOfflineOn(id: string) {
@@ -24,18 +27,20 @@ export function useOfflineOn(id: string) {
   return o.saved || o.progress != null;
 }
 
-export type OpenMenu = (f: DFile, a: Anchor) => void;
+type DriveItem = Extract<Item, { kind: 'drive' }>;
+export type OpenMenu = (it: DriveItem, a: Anchor) => void;
 
 export function useFileMenu(): { onMenu: OpenMenu | undefined; menu: ReactElement | null } {
   const ref = useRef<GlassMenuHandle>(null);
-  const [target, setTarget] = useState<{ f: DFile; a: Anchor } | null>(null);
-  const on = useOfflineOn(target?.f.id ?? '');
+  selStore.useStore(); // 選択の有無で項目が変わる
+  const [target, setTarget] = useState<{ it: DriveItem; a: Anchor } | null>(null);
+  const on = useOfflineOn(target?.it.f.id ?? '');
   useEffect(() => {
     if (target) ref.current?.openAt(target.a);
   }, [target]);
-  const items = target ? driveFileItems(target.f, on) : [];
+  const items = target ? driveFileItems(target.it, on) : [];
   return {
-    onMenu: (f, a) => setTarget({ f, a }),
+    onMenu: (it, a) => setTarget({ it, a }),
     menu: <GlassMenu ref={ref} width={200} items={items} />,
   };
 }

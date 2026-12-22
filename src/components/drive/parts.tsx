@@ -1,5 +1,7 @@
 // Drive の行まわりの小部品：名前（途中を省略して拡張子を残す）・種別アイコン
 import {
+  Circle,
+  CircleCheck,
   File as FileIcon,
   FileCode,
   FileText,
@@ -12,6 +14,7 @@ import {
 import { type StyleProp, Text, type TextStyle, View } from 'react-native';
 import type { DFile } from '@/lib/drive/api';
 import { type Kind, kindOf, splitName } from '@/lib/drive/util';
+import { useTheme } from '@/theme';
 
 // クエリ語に一致する部分をハイライトしたインラインテキスト
 function renderHighlighted(text: string, terms: string[], color: string) {
@@ -93,5 +96,10 @@ const ICONS: Record<Kind, typeof FileIcon> = {
 export function KindIcon({ file, size = 20, color }: { file: Pick<DFile, 'name' | 'mimeType' | 'size'>; size?: number; color: string }) {
   const I = ICONS[kindOf(file)];
   return <I size={size} color={color} strokeWidth={1.9} />;
+}
+// 選択中に行のアイコンの代わりに出す印
+export function SelectMark({ on }: { on: boolean }) {
+  const t = useTheme();
+  return on ? <CircleCheck size={20} color={t.fresh} strokeWidth={2.2} /> : <Circle size={20} color={t.ink2} strokeWidth={1.7} />;
 }
 export const kindIcon = (k: Kind) => ICONS[k];

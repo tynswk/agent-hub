@@ -7,30 +7,28 @@ import type { MenuItem } from '@/components/GlassMenu';
 import { toast } from '@/components/Toast';
 import { ApiError } from '@/lib/api';
 import {
-  type DFile, DriveError, createFile, createFolder, getRootId, mimeFromName, moveFile, renameFile, trashFile,
+  DriveError, createFile, createFolder, getRootId, mimeFromName, moveFile, renameFile, trashFile,
   untrashFile, uploadFile,
 } from '@/lib/drive/api';
 import { loadKids, loadRecent } from '@/lib/drive/data';
+import {
+  type Item, type Loc, type Picked, isDir, itemName, locKey, movable, parentLoc, parentPath, topLevel,
+} from '@/lib/drive/items';
+import { clearSel, selStore, toggleSel, withSelection } from '@/lib/drive/select';
 import { createStore } from '@/lib/kakeibo';
 import {
-  type PcUploadSource, pcCreate, pcMkdir, pcMove, pcRename, pcTrash, pcUpload, refreshPcFolder,
+  pcCreate, pcMkdir, pcMove, pcRename, pcTrash, pcUpload, refreshPcFolder,
 } from '@/lib/pcFiles';
 import { pcTree } from '@/lib/pcTree';
 
-export type Loc = { kind: 'drive'; id: string } | { kind: 'pc'; root: string; path: string };
 // 選んだ時点で場所が決まるもの（ヘッダの＋は Drive のルート ID をその場で引く）
 export type LocSrc = Loc | (() => Promise<Loc>);
 const resolveLoc = (src: LocSrc) => (typeof src === 'function' ? src() : Promise.resolve(src));
-// protect：ピン留めの範囲やドライブ直下など、改名・移動・ゴミ箱の対象にしないもの
-export type Item =
-  | { kind: 'drive'; f: DFile; protect?: boolean }
-  | { kind: 'pc'; root: string; path: string; name: string; dir: boolean; protect?: boolean };
-
 /* ===== シートの状態（FileOpsHost が描く） ===== */
 export type Sheet =
   | { kind: 'name'; title: string; initial: string; base: number; resolve: (v: string | null) => void }
-  | { kind: 'trash'; name: string; resolve: (ok: boolean) => void }
-  | { kind: 'folder'; item: Item; resolve: (d: Loc | null) => void };
+  | { kind: 'trash'; title: string; resolve: (ok: boolean) => void }
+  | { kind: 'folder'; items: Item[]; resolve: (d: Loc | null) => void };
 export const opsUi = createStore<{ sheet: Sheet | null }>({ sheet: null });
 
 const ask = <T>(make: (resolve: (v: T) => void) => Sheet) =>
@@ -44,9 +42,6 @@ const stem = (name: string, dir: boolean) => {
 };
 const promptName = (title: string, initial: string, dir: boolean) =>
   ask<string | null>((resolve) => ({ kind: 'name', title, initial, base: stem(initial, dir), resolve }));
-
-const itemName = (it: Item) => (it.kind === 'drive' ? it.f.name : it.name);
-const isDir = (it: Item) => (it.kind === 'drive' ? it.f.mimeType === 'application/vnd.google-apps.folder' : it.dir);
 
 function failText(e: unknown, fallback: string) {
   if (e instanceof ApiError) {
@@ -64,7 +59,6 @@ function fail(e: unknown, fallback: string) {
 }
 
 /* ===== 反映 ===== */
-const parentOf = (path: string) => path.split('/').slice(0, -1).join('/');
 async function refresh(...locs: (Loc | null | undefined)[]) {
   for (const l of locs) {
     if (!l) continue;
@@ -78,7 +72,6 @@ function closePcUnder(root: string, path: string) {
   const open = pcTree.get().open.filter((f) => f.root !== root || (f.path !== path && !f.path.startsWith(path + '/')));
   pcTree.set({ open });
 }
-const driveParent = (f: DFile) => f.parents[0];
 
 /* ===== 作成 ===== */
 export async function createIn(src: LocSrc, what: 'folder' | 'file') {
@@ -97,7 +90,6 @@ export async function createIn(src: LocSrc, what: 'folder' | 'file') {
 }
 
 /* ===== アップロード ===== */
-type Picked = { name: string; mime: string; src: PcUploadSource & { size?: number } };
 async function pick(from: 'files' | 'photos'): Promise<Picked[]> {
   try {
     if (from === 'photos') {
@@ -126,14 +118,45 @@ async function pick(from: 'files' | 'photos'): Promise<Picked[]> {
 
 export async function uploadIn(src: LocSrc, from: 'files' | 'photos') {
   const picked = await pick(from);
-  if (!picked.length) return;
+  if (picked.length) await uploadFiles(src, picked);
+}
+
+// folders：フォルダごと落としたときの階層一覧（空のフォルダも作るため、ファイルとは別に受け取る）
+export async function uploadFiles(src: LocSrc, picked: Picked[], folders: string[][] = []) {
   let loc: Loc;
   try {
     loc = await resolveLoc(src);
   } catch (e) {
     return fail(e, 'アップロードできませんでした');
   }
+  // 同じ階層は1回だけ作る。PC は同名だと番号が付くので、作った結果の場所を使い回す
+  const made = new Map<string, Promise<Loc>>();
+  const folderFor = (dirs: string[]): Promise<Loc> => {
+    if (!dirs.length) return Promise.resolve(loc);
+    const key = JSON.stringify(dirs);
+    let p = made.get(key);
+    if (!p) {
+      const name = dirs[dirs.length - 1];
+      p = folderFor(dirs.slice(0, -1)).then(async (up): Promise<Loc> =>
+        up.kind === 'drive'
+          ? { kind: 'drive', id: (await createFolder(up.id, name)).id }
+          : { kind: 'pc', root: up.root, path: (await pcMkdir(up.root, up.path, name)).path });
+      made.set(key, p);
+    }
+    return p;
+  };
   let done = 0;
+  let bad = 0;
+  let lastError: unknown;
+  for (const dirs of folders) {
+    try {
+      await folderFor(dirs);
+    } catch (e) {
+      lastError = e;
+      // 中のファイルも失敗として数えるので、空のフォルダだけここで数える
+      if (!picked.some((p) => dirs.every((d, i) => p.dirs?.[i] === d))) bad++;
+    }
+  }
   for (const [i, p] of picked.entries()) {
     const label = (picked.length > 1 ? `${i + 1}/${picked.length} ` : '') + p.name;
     let last = 0;
@@ -145,15 +168,20 @@ export async function uploadIn(src: LocSrc, from: 'files' | 'photos') {
     };
     toast(`${label}  0%`);
     try {
-      if (loc.kind === 'drive') await uploadFile(loc.id, p.src, p.name, p.mime, onProgress);
-      else await pcUpload(loc.root, loc.path, p.src, p.name, onProgress);
+      const to = await folderFor(p.dirs ?? []);
+      if (to.kind === 'drive') await uploadFile(to.id, p.src, p.name, p.mime, onProgress);
+      else await pcUpload(to.root, to.path, p.src, p.name, onProgress);
       done++;
     } catch (e) {
-      fail(e, `${p.name} をアップロードできませんでした`);
+      console.warn('upload', p.name, e);
+      lastError = e;
+      bad++;
     }
   }
   void refresh(loc);
-  if (done) toast(done === 1 ? 'アップロードしました' : `${done} 件をアップロードしました`);
+  if (bad) toast(`${bad} 件をアップロードできませんでした（${failText(lastError, '通信エラー')}）`);
+  else if (done) toast(done === 1 ? 'アップロードしました' : `${done} 件をアップロードしました`);
+  else if (folders.length) toast('フォルダを作成しました');
 }
 
 /* ===== 改名・移動・ゴミ箱 ===== */
@@ -164,61 +192,120 @@ export async function renameItem(it: Item) {
   try {
     if (it.kind === 'drive') {
       await renameFile(it.f.id, name);
-      void refresh(driveParent(it.f) ? { kind: 'drive', id: driveParent(it.f) } : null);
+      void refresh(parentLoc(it));
     } else {
       await pcRename(it.root, it.path, name);
       if (it.dir) closePcUnder(it.root, it.path);
-      void refresh({ kind: 'pc', root: it.root, path: parentOf(it.path) });
+      void refresh(parentLoc(it));
     }
+    clearSel();
     toast('名前を変更しました');
   } catch (e) {
     fail(e, '名前を変更できませんでした');
   }
 }
 
-export async function moveItem(it: Item) {
-  const dest = await ask<Loc | null>((resolve) => ({ kind: 'folder', item: it, resolve }));
-  if (!dest) return;
-  try {
-    if (it.kind === 'drive' && dest.kind === 'drive') {
-      const from = driveParent(it.f);
-      await moveFile(it.f.id, from, dest.id);
-      void refresh(from ? { kind: 'drive', id: from } : null, dest);
-    } else if (it.kind === 'pc' && dest.kind === 'pc') {
-      await pcMove(it.root, it.path, dest.root, dest.path);
-      if (it.dir) closePcUnder(it.root, it.path);
-      void refresh({ kind: 'pc', root: it.root, path: parentOf(it.path) }, dest);
-    } else return;
-    toast('移動しました');
-  } catch (e) {
-    fail(e, '移動できませんでした');
-  }
+export async function moveItems(items: Item[]) {
+  const dest = await ask<Loc | null>((resolve) => ({ kind: 'folder', items, resolve }));
+  if (dest) await moveTo(items, dest);
 }
 
-export async function trashItem(it: Item) {
-  const ok = await ask<boolean>((resolve) => ({ kind: 'trash', name: itemName(it), resolve }));
-  if (!ok) return;
-  try {
-    if (it.kind === 'drive') {
-      const from = driveParent(it.f);
-      await trashFile(it.f.id);
-      const loc: Loc | null = from ? { kind: 'drive', id: from } : null;
-      void refresh(loc);
-      toast('ゴミ箱に入れました', {
+// 移動の本体（移動先シートとドラッグの両方から呼ぶ）。終わったら「元に戻す」を出す
+export async function moveTo(list: Item[], dest: Loc) {
+  const items = movable(list, dest);
+  if (!items.length) return;
+  clearSel();
+  if (items.length > 1) toast(`${items.length} 件を移動中`);
+  const touched = new Map<string, Loc>([[locKey(dest), dest]]);
+  const undo: (() => Promise<unknown>)[] = [];
+  let done = 0;
+  let lastError: unknown;
+  for (const it of items) {
+    const from = parentLoc(it);
+    try {
+      if (it.kind === 'drive' && dest.kind === 'drive') {
+        await moveFile(it.f.id, it.f.parents[0], dest.id);
+        if (from?.kind === 'drive') undo.push(() => moveFile(it.f.id, dest.id, from.id));
+      } else if (it.kind === 'pc' && dest.kind === 'pc') {
+        const now = await pcMove(it.root, it.path, dest.root, dest.path);
+        if (it.dir) closePcUnder(it.root, it.path);
+        undo.push(async () => {
+          await pcMove(dest.root, now.path, it.root, parentPath(it.path));
+          if (it.dir) closePcUnder(dest.root, now.path);
+        });
+      }
+      if (from) touched.set(locKey(from), from);
+      done++;
+    } catch (e) {
+      console.warn('move', itemName(it), e);
+      lastError = e;
+    }
+  }
+  const locs = [...touched.values()];
+  void refresh(...locs);
+  const back = undo.length === done && done > 0
+    ? {
+        label: '元に戻す',
+        onPress: () => void (async () => {
+          const res = await Promise.allSettled(undo.map((f) => f()));
+          void refresh(...locs);
+          const ng = res.find((r) => r.status === 'rejected');
+          if (ng) fail(ng.reason, '元に戻せませんでした');
+          else toast('元に戻しました');
+        })(),
+      }
+    : undefined;
+  const bad = items.length - done;
+  if (bad) {
+    const why = failText(lastError, '移動できませんでした');
+    toast(items.length === 1 ? why : `${done} 件を移動、${bad} 件は失敗（${why}）`, back);
+  } else toast(done === 1 ? '移動しました' : `${done} 件を移動しました`, back);
+}
+
+export async function trashItems(list: Item[]) {
+  const items = topLevel(list).filter((it) => !it.protect);
+  if (!items.length) return;
+  const title = items.length === 1 ? `「${itemName(items[0])}」をゴミ箱に入れる` : `${items.length} 件をゴミ箱に入れる`;
+  if (!(await ask<boolean>((resolve) => ({ kind: 'trash', title, resolve })))) return;
+  clearSel();
+  const touched = new Map<string, Loc>();
+  const undo: string[] = [];
+  let done = 0;
+  let lastError: unknown;
+  for (const it of items) {
+    try {
+      if (it.kind === 'drive') {
+        await trashFile(it.f.id);
+        undo.push(it.f.id);
+      } else {
+        await pcTrash(it.root, it.path);
+        if (it.dir) closePcUnder(it.root, it.path);
+      }
+      const from = parentLoc(it);
+      if (from) touched.set(locKey(from), from);
+      done++;
+    } catch (e) {
+      console.warn('trash', itemName(it), e);
+      lastError = e;
+    }
+  }
+  const locs = [...touched.values()];
+  void refresh(...locs);
+  const back = undo.length
+    ? {
         label: '元に戻す',
         onPress: () => {
-          untrashFile(it.f.id).then(() => refresh(loc), (e) => fail(e, '元に戻せませんでした'));
+          Promise.all(undo.map((id) => untrashFile(id)))
+            .catch((e) => fail(e, '元に戻せませんでした'))
+            .finally(() => void refresh(...locs));
         },
-      });
-    } else {
-      await pcTrash(it.root, it.path);
-      if (it.dir) closePcUnder(it.root, it.path);
-      void refresh({ kind: 'pc', root: it.root, path: parentOf(it.path) });
-      toast('ゴミ箱に入れました');
-    }
-  } catch (e) {
-    fail(e, 'ゴミ箱に入れられませんでした');
-  }
+      }
+    : undefined;
+  const bad = items.length - done;
+  if (bad) {
+    const why = failText(lastError, 'ゴミ箱に入れられませんでした');
+    toast(items.length === 1 ? why : `${done} 件をゴミ箱へ、${bad} 件は失敗（${why}）`, back);
+  } else toast(done === 1 ? 'ゴミ箱に入れました' : `${done} 件をゴミ箱に入れました`, back);
 }
 
 /* ===== メニュー項目 ===== */
@@ -233,13 +320,16 @@ export function createItems(loc: LocSrc): MenuItem[] {
       : [{ key: 'upphoto', label: '写真をアップロード', onSelect: () => void uploadIn(loc, 'photos') }]),
   ];
 }
-// 名前を変更・移動・ゴミ箱に入れる。sep：直前に区切りを入れる（前に項目があるとき）
+// 選択・名前を変更・移動・ゴミ箱に入れる。sep：直前に区切りを入れる（前に項目があるとき）
+// 選択に入っている行で開いたときは、選択全体への操作になる
 export function manageItems(it: Item, sep: boolean): MenuItem[] {
   if (it.protect) return [];
+  const items = withSelection(it);
   return [
-    { key: 'rename', label: '名前を変更', sep, onSelect: () => void renameItem(it) },
-    { key: 'move', label: '移動', onSelect: () => void moveItem(it) },
-    { key: 'trash', label: 'ゴミ箱に入れる', danger: true, onSelect: () => void trashItem(it) },
+    ...(selStore.get().on ? [] : [{ key: 'select', label: '選択', sep, onSelect: () => toggleSel(it) }]),
+    ...(items.length > 1 ? [] : [{ key: 'rename', label: '名前を変更', onSelect: () => void renameItem(it) }]),
+    { key: 'move', label: '移動', onSelect: () => void moveItems(items) },
+    { key: 'trash', label: 'ゴミ箱に入れる', danger: true, onSelect: () => void trashItems(items) },
   ];
 }
 export const folderMenuItems = (loc: Loc, it: Item | null): MenuItem[] => [

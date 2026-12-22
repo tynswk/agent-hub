@@ -110,6 +110,14 @@ Google DriveとPCで同じ操作を出す。Webでも同じ（`FileMenu` は web
 - **アップロード**：複数選択可。順に送り、トーストに `n/m 名前 42%` を出す（400ms間隔）。PC は `PUT /api/files/upload` に生バイト（native は `FileSystem.createUploadTask` の BINARY_CONTENT、Web は XHR）。Drive は Web で5MB未満が multipart、それ以外と native は resumable（セッションを開いて PUT。native は multipart/related を作れないので一本化）。
 - **反映**：操作後に該当フォルダの子一覧を取り直す（Drive は `loadKids`＋最近の再取得、PC は react-query の `['pcFiles','list',root,path]` を無効化）。消えた・動いたPCフォルダ以下の開いた状態は畳む。失敗は短い日本語のトースト（同名409は「同じ名前があります」）。
 - **API**：`lib/drive/api.ts` に `createFolder`・`createFile`（mimeType は拡張子）・`uploadFile`・`renameFile`・`moveFile(id, from, to)`・`trashFile`・`untrashFile`。PC は `lib/pcFiles.ts`。Drive は同名を許すので番号付けしない（PC は Host が ` (1)` を付ける）。`EXPO_PUBLIC_DRIVE_MOCK=1` の `mock.ts` は書き込みにも応答する。
+### ドラッグ＆ドロップと複数選択
+
+- **行き先**：フォルダ行・ピン留めはその中、ファイル行はその親フォルダ、Drive の余白はマイドライブ直下、「最近の項目」は外部ファイルだけマイドライブ直下。PC の余白は行き先が決まらないので不可。自分自身・子孫・今の親へは落とせず、ピン留めとドライブ直下はつかめない（判定は `lib/drive/items.ts` の `canDrop`）。Drive は親をたどれないので、一覧が上位フォルダのID（`chain`）を持たせる。未読込の階層で判定できないものは API のエラーに任せる。
+- 落とせるフォルダに色を付け、閉じたフォルダは 0.7 秒で開き、上下端で自動スクロールする。確認は出さず、移動後のトーストの「元に戻す」で戻す（長押しメニューからの移動も同じ。PC も戻せる）。
+- **外部から**：複数ファイルとフォルダごとに対応し、階層と空のフォルダを保つ（`uploadFiles`）。`.DS_Store`・`Thumbs.db`・`desktop.ini` は除く。一覧の外に落としても画面遷移しない。
+- **複数選択**（`lib/drive/select.ts`）：Web は Ctrl（⌘）／Shift＋クリック、共通は長押しメニューの「選択」。選択中はタップで追加・解除、フォルダの開閉は矢印。ヘッダが件数・移動・ゴミ箱に替わる。選択中の行をつかむと全部動く。親子を両方選んだときは親だけ動かす。場所や表示を替えると解除、Web は Esc でも解除。
+- **実装**：Web は `components/drive/dnd.web.tsx`（HTML5）。ネイティブの `dnd.tsx` は今は素通しで、iOS は専用モジュールで対応する予定。Drive⇔PC 間とアプリの外へのドラッグは対象外。
+
 ## OTA 配信と iOS 実機調整（v1.0.2〜）
 
 - **自前 OTA アップデート（`expo-updates` Protocol v1）**：

@@ -8,16 +8,18 @@ import { AppState, Platform, RefreshControl, StyleSheet, Text, View } from 'reac
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type OpenMenu, driveFileItems, useFileMenu } from '@/components/drive/FileMenu';
-import { FileName, KindIcon } from '@/components/drive/parts';
+import { DropArea } from '@/components/drive/dnd';
+import { FileName, KindIcon, SelectMark } from '@/components/drive/parts';
 import { GlassMenu } from '@/components/GlassMenu';
 import { Press } from '@/components/Press';
 import { Skeleton, SkeletonGate, SkeletonText } from '@/components/Skeleton';
-import { type DFile, reg } from '@/lib/drive/api';
+import { type DFile, getRootId, reg } from '@/lib/drive/api';
 import { startPoll } from '@/lib/drive/poll';
 import { ALL, checkRecent, driveUi, loadRecent, pinStore, recentStore, setScope } from '@/lib/drive/data';
 import { nowPlaying } from '@/lib/drive/media';
 import { usePreviewSel } from '@/lib/drive/preview';
 import { useOfflineRow } from '@/lib/drive/offline';
+import { pressItem, setSelectOrder, useSelected } from '@/lib/drive/select';
 import { ago, freshness, groupOf } from '@/lib/drive/util';
 import { BAR_H, HEADER_H, useTheme } from '@/theme';
 
@@ -34,12 +36,14 @@ export function useTick(ms: number) {
 
 export function FileRow({
   f,
+  chain,
   tree,
   indent = 0,
   onOpen,
   onMenu,
 }: {
   f: DFile;
+  chain?: string[]; // 上位フォルダのID（ツリーのみ）
   tree?: boolean;
   indent?: number;
   onOpen: (f: DFile) => void;
@@ -50,7 +54,9 @@ export function FileRow({
   const box = useRef<ComponentRef<typeof View>>(null);
   const playId = nowPlaying.useStore().id;
   const sel = usePreviewSel();
-  const selected = sel?.kind === 'drive' && sel.id === f.id;
+  const it = { kind: 'drive' as const, f, chain };
+  const { on: selecting, checked } = useSelected(it);
+  const selected = selecting ? checked : sel?.kind === 'drive' && sel.id === f.id;
   const fr = freshness(f.t);
   const playing = playId === f.id;
   const accent = playing || fr === 'fresh';
@@ -58,12 +64,12 @@ export function FileRow({
   const body = (
     <View ref={box} collapsable={false} style={off.dim ? styles.dim : undefined}>
     <Press
-      onPress={() => onOpen(f)}
+      onPress={(e) => pressItem(e, it, () => onOpen(f))}
       onLongPress={
         menu
           ? () => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-              box.current?.measureInWindow((x, y, w, h) => onMenu(f, { x, y, w, h }));
+              box.current?.measureInWindow((x, y, w, h) => onMenu(it, { x, y, w, h }));
             }
           : undefined
       }
@@ -71,7 +77,7 @@ export function FileRow({
       style={[styles.row, { paddingLeft: 18 + indent }, selected && { backgroundColor: t.freshBg }]}
     >
       <View style={styles.ico}>
-        <KindIcon file={f} color={playing ? t.fresh : fr === 'fresh' ? t.fresh : t.ink2} />
+        {selecting ? <SelectMark on={checked} /> : <KindIcon file={f} color={accent ? t.fresh : t.ink2} />}
       </View>
       <View style={styles.label}>
         <View style={styles.nameRow}>
@@ -96,7 +102,7 @@ export function FileRow({
   // iOS はフォルダ行と同じネイティブ UIMenu（画面をふさがない）。タップは onPrimaryAction で開く
   if (menu && Platform.OS === 'ios') {
     return (
-      <GlassMenu onPrimaryAction={() => onOpen(f)} items={driveFileItems(f, off.saved || off.progress != null)}>
+      <GlassMenu onPrimaryAction={() => pressItem(undefined, it, () => onOpen(f))} items={driveFileItems(it, off.saved || off.progress != null)}>
         {() => body}
       </GlassMenu>
     );
@@ -181,6 +187,15 @@ export function RecentList({ onOpen }: { onOpen: (f: DFile) => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rs.items, tick]);
 
+  useEffect(() => {
+    setSelectOrder(items.flatMap((i) => (i.t === 'row' ? [{ kind: 'drive' as const, f: i.f }] : [])));
+  }, [items]);
+  // 外から落としたファイルは＋ボタンと同じくマイドライブ直下へ
+  const [rootId, setRootId] = useState('');
+  useEffect(() => {
+    getRootId().then(setRootId, () => undefined);
+  }, []);
+
   const scopeItems = [...pins, ALL].map((o) => ({
     key: o,
     label: o,
@@ -213,7 +228,7 @@ export function RecentList({ onOpen }: { onOpen: (f: DFile) => void }) {
   );
 
   return (
-    <View style={{ flex: 1 }}>
+    <DropArea root={rootId ? { loc: { kind: 'drive', id: rootId }, chain: [rootId] } : null} top={insets.top + HEADER_H}>
       <FlashList
         ref={listRef}
         data={items}
@@ -269,7 +284,7 @@ export function RecentList({ onOpen }: { onOpen: (f: DFile) => void }) {
           </Press>
         </Animated.View>
       ) : null}
-    </View>
+    </DropArea>
   );
 }
 

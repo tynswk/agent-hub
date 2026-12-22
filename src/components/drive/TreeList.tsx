@@ -9,12 +9,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFileMenu } from '@/components/drive/FileMenu';
 import { FileRow, useTick } from '@/components/drive/RecentList';
 import { Skeleton, SkeletonGate, SkeletonText } from '@/components/Skeleton';
-import { FileName } from '@/components/drive/parts';
+import { FileName, SelectMark } from '@/components/drive/parts';
+import { DragRow, DropArea } from '@/components/drive/dnd';
 import { GlassMenu, type GlassMenuHandle, type MenuItem } from '@/components/GlassMenu';
 import { Press } from '@/components/Press';
 import { type DFile, FOLDER, getRootId, reg } from '@/lib/drive/api';
 import { initTree, loadKids, pinStore, resolvePins, toggleDir, togglePin, treeStore } from '@/lib/drive/data';
+import type { Item, Target } from '@/lib/drive/items';
 import { folderMenuItems } from '@/lib/drive/ops';
+import { pressItem, selStore, setSelectOrder, useSelected } from '@/lib/drive/select';
 import { BAR_H, HEADER_H, useTheme } from '@/theme';
 
 type Node =
@@ -30,19 +33,27 @@ type Node =
       path: string;
       open: boolean;
       count: number | null;
+      chain: string[]; // 上位フォルダのID（自分は含まない）
     }
-  | { t: 'file'; key: string; f: DFile; depth: number }
-  | { t: 'empty'; key: string; depth: number }
+  | { t: 'file'; key: string; f: DFile; depth: number; chain: string[] }
+  | { t: 'empty'; key: string; depth: number; chain: string[] }
   | { t: 'load'; key: string; depth: number; rows: number };
 
 const INDENT = 18;
 
+type Dir = Extract<Node, { t: 'dir' }>;
+function dirItem(n: Dir): Item {
+  const f: DFile = { id: n.id, name: n.name, mimeType: FOLDER, modifiedTime: '', t: 0, parents: n.parent ? [n.parent] : [] };
+  return { kind: 'drive', f, protect: n.pin, chain: n.chain };
+}
+// chain の末尾のフォルダへ落とす
+const into = (chain: string[]): Target => ({ loc: { kind: 'drive', id: chain[chain.length - 1] }, chain });
+
 // フォルダ長押しのメニュー。ピン留めの範囲は名前変更・移動・ゴミ箱を出さない
 function dirItems(n: Extract<Node, { t: 'dir' }>, pinned: boolean): MenuItem[] {
-  const f: DFile = { id: n.id, name: n.name, mimeType: FOLDER, modifiedTime: '', t: 0, parents: n.parent ? [n.parent] : [] };
   return [
     { key: 'pin', label: pinned ? 'ピンを外す' : 'ピン留め', onSelect: () => togglePin(n.path) },
-    ...folderMenuItems({ kind: 'drive', id: n.id }, { kind: 'drive', f, protect: n.pin }),
+    ...folderMenuItems({ kind: 'drive', id: n.id }, dirItem(n)),
   ];
 }
 
@@ -72,21 +83,31 @@ function DirRow({
   const t = useTheme();
   const ref = useRef<ComponentRef<typeof View>>(null);
   const Icon = n.pin ? Pin : n.open ? FolderOpen : Folder;
+  const it = dirItem(n);
+  const { on: selecting, checked } = useSelected(it);
+  const toggle = () => toggleDir(n.key, n.id);
   const content = (
     <Press
-      onPress={() => toggleDir(n.key, n.id)}
+      onPress={(e) => pressItem(e, it, toggle)}
       onLongPress={() => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         ref.current?.measureInWindow((x, y, w, h) => onMenu(n, { x, y, w, h }));
       }}
       delayLongPress={380}
-      style={[styles.row, { paddingLeft: 12 + n.depth * INDENT }]}
+      style={[styles.row, { paddingLeft: 12 + n.depth * INDENT }, checked && { backgroundColor: t.freshBg }]}
       accessibilityLabel={n.name}
     >
-      <View style={styles.chev}>
-        <Chevron open={n.open} />
-      </View>
-      <Icon size={20} color={n.pin ? t.fresh : t.ink2} strokeWidth={1.9} />
+      {selecting ? (
+        // 選択中は行のタップが選択になるので、開閉は矢印で行う
+        <Press mode="dim" onPress={toggle} hitSlop={10} style={styles.chev} accessibilityLabel={n.open ? '閉じる' : '開く'}>
+          <Chevron open={n.open} />
+        </Press>
+      ) : (
+        <View style={styles.chev}>
+          <Chevron open={n.open} />
+        </View>
+      )}
+      {selecting && !n.pin ? <SelectMark on={checked} /> : <Icon size={20} color={n.pin ? t.fresh : t.ink2} strokeWidth={1.9} />}
       <View style={{ flex: 1, minWidth: 0 }}>
         <FileName name={n.name} folder style={[styles.name, { color: t.ink }]} />
       </View>
@@ -95,8 +116,9 @@ function DirRow({
   );
   return (
     <Animated.View entering={FadeIn.duration(140)}>
+      <DragRow item={it} target={into([...n.chain, n.id])} folder spring={n.open ? undefined : toggle}>
       <GlassMenu
-        onPrimaryAction={() => toggleDir(n.key, n.id)}
+        onPrimaryAction={() => pressItem(undefined, it, toggle)}
         items={dirItems(n, pinned)}
       >
         {() => (
@@ -105,6 +127,7 @@ function DirRow({
           </View>
         )}
       </GlassMenu>
+      </DragRow>
     </Animated.View>
   );
 }
@@ -130,6 +153,7 @@ export function TreeList({ onOpen }: { onOpen: (f: DFile) => void }) {
   const tree = treeStore.useStore();
   const pins = pinStore.useStore().pins;
   const tick = useTick(30_000);
+  selStore.useStore(); // 選択の有無でメニューの項目が変わる
   const menuRef = useRef<GlassMenuHandle>(null);
   const [menuFor, setMenuFor] = useState<Extract<Node, { t: 'dir' }> | null>(null);
   const { onMenu: onFileMenu, menu: fileMenu } = useFileMenu();
@@ -144,7 +168,16 @@ export function TreeList({ onOpen }: { onOpen: (f: DFile) => void }) {
 
   const nodes = useMemo<Node[]>(() => {
     const out: Node[] = [];
-    const walk = (id: string, depth: number, base: string) => {
+    // 読み込み済みの範囲で親をたどる（ピン留めの上位フォルダを、その中のピンへ落とせないようにする）
+    const up = new Map<string, string>();
+    for (const [id, k] of Object.entries(tree.kids)) for (const f of k.folders) up.set(f.id, id);
+    const above = (id: string) => {
+      const ids: string[] = [];
+      for (let p = up.get(id); p && !ids.includes(p); p = up.get(p)) ids.unshift(p);
+      return ids;
+    };
+    // chain：id 自身を含む上位フォルダのID
+    const walk = (id: string, depth: number, base: string, chain: string[]) => {
       const k = tree.kids[id];
       if (!k) {
         // 最上段は一覧らしい行数で、フォルダの中は 1 行
@@ -167,14 +200,15 @@ export function TreeList({ onOpen }: { onOpen: (f: DFile) => void }) {
           path,
           open,
           count: kk ? kk.folders.length + kk.files.length : null,
+          chain,
         });
-        if (open) walk(f.id, depth + 1, path);
+        if (open) walk(f.id, depth + 1, path, [...chain, f.id]);
       }
       for (const f of k.files) {
         reg.set(f.id, f);
-        out.push({ t: 'file', key: f.id + '@' + depth, f, depth });
+        out.push({ t: 'file', key: f.id + '@' + depth, f, depth, chain });
       }
-      if (!k.folders.length && !k.files.length) out.push({ t: 'empty', key: 'empty-' + id + depth, depth });
+      if (!k.folders.length && !k.files.length) out.push({ t: 'empty', key: 'empty-' + id + depth, depth, chain });
     };
     out.push({ t: 'sep', key: 'sep-pin', label: 'ピン留め' });
     for (const p of pins) {
@@ -194,18 +228,22 @@ export function TreeList({ onOpen }: { onOpen: (f: DFile) => void }) {
         path: p,
         open,
         count: kk ? kk.folders.length + kk.files.length : null,
+        chain: above(id),
       });
-      if (open) walk(id, 1, p);
+      if (open) walk(id, 1, p, [...above(id), id]);
     }
     out.push({ t: 'sep', key: 'sep-drive', label: 'マイドライブ' });
-    if (tree.rootId) walk(tree.rootId, 0, '');
+    if (tree.rootId) walk(tree.rootId, 0, '', [tree.rootId]);
     else for (let i = 0; i < 6; i++) out.push({ t: 'load', key: 'load-root-' + i, depth: 0, rows: 6 });
     return out;
   }, [tree, pins]);
-
+  useEffect(() => {
+    setSelectOrder(nodes.flatMap((n): Item[] =>
+      n.t === 'dir' ? [dirItem(n)] : n.t === 'file' ? [{ kind: 'drive', f: n.f, chain: n.chain }] : []));
+  }, [nodes]);
 
   return (
-    <View style={{ flex: 1 }}>
+    <DropArea root={tree.rootId ? into([tree.rootId]) : null} top={insets.top + HEADER_H}>
       <FlashList
         data={nodes}
         extraData={tick}
@@ -226,11 +264,15 @@ export function TreeList({ onOpen }: { onOpen: (f: DFile) => void }) {
             );
           if (n.t === 'file')
             return (
-              <FileRow f={n.f} tree indent={14 + n.depth * INDENT} onOpen={onOpen} onMenu={onFileMenu} />
+              <DragRow item={{ kind: 'drive', f: n.f, chain: n.chain }} target={into(n.chain)}>
+                <FileRow f={n.f} chain={n.chain} tree indent={14 + n.depth * INDENT} onOpen={onOpen} onMenu={onFileMenu} />
+              </DragRow>
             );
           if (n.t === 'load') return <LoadRow depth={n.depth} />;
           return (
-            <Text style={[styles.emptyNode, { color: t.ink2, paddingLeft: 52 + n.depth * INDENT }]}>空のフォルダ</Text>
+            <DragRow target={into(n.chain)}>
+              <Text style={[styles.emptyNode, { color: t.ink2, paddingLeft: 52 + n.depth * INDENT }]}>空のフォルダ</Text>
+            </DragRow>
           );
         }}
         contentContainerStyle={{
@@ -259,7 +301,7 @@ export function TreeList({ onOpen }: { onOpen: (f: DFile) => void }) {
         items={menuFor ? dirItems(menuFor, pins.includes(menuFor.path)) : []}
       />
       {fileMenu}
-    </View>
+    </DropArea>
   );
 }
 

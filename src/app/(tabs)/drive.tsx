@@ -1,6 +1,6 @@
 'use no memo';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronDown, Plus, Search, X } from 'lucide-react-native';
+import { ChevronDown, FolderInput, Plus, Search, Trash2, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,7 +20,8 @@ import { toast } from '@/components/Toast';
 import { findByPath, getMeta } from '@/lib/drive/api';
 import { authStore, login } from '@/lib/drive/auth';
 import { driveUi, initDriveUi } from '@/lib/drive/data';
-import { driveRootItems } from '@/lib/drive/ops';
+import { driveRootItems, moveItems, trashItems } from '@/lib/drive/ops';
+import { clearSel, selStore } from '@/lib/drive/select';
 import { useFileOpeners } from '@/lib/drive/open';
 import { useLayoutClass } from '@/lib/layout';
 import { fileLocation, pcTree } from '@/lib/pcTree';
@@ -63,6 +64,9 @@ export default function DriveScreen() {
   const params = useLocalSearchParams<{ id?: string; path?: string; pcRoot?: string; pcPath?: string }>();
   const { place } = fileLocation.useStore();
   const [searching, setSearching] = useState(false);
+  const sel = selStore.useStore();
+  // 一覧が替わったら選択を持ち越さない
+  useEffect(() => clearSel, [place, ui.mode, ui.scope, searching]);
 
   useEffect(() => {
     void initDriveUi({ keepPlace: !!(params.id || params.path || params.pcRoot) });
@@ -108,7 +112,14 @@ export default function DriveScreen() {
   const locationName = places.find((p) => p.key === place)?.label ?? 'Google Drive';
   const shell = (
     <ScreenShell
-      title={
+      title={sel.on ? (
+        <View style={styles.menu}>
+          <GlassButton radius={20} border={false} onPress={clearSel} style={styles.searchBtn} accessibilityLabel="選択を解除">
+            <X size={20} color={t.ink} strokeWidth={2} />
+          </GlassButton>
+          <Text style={[styles.place, { color: t.ink }]}>{Object.keys(sel.items).length} 件</Text>
+        </View>
+      ) : (
         <GlassMenu selectedKey={place} width={190} items={places.map(({ key, label }) => ({
           key, label, onSelect: () => { pcTree.set({ target: null }); fileLocation.set({ place: key }); },
         }))}>
@@ -119,9 +130,18 @@ export default function DriveScreen() {
             </Press>
           )}
         </GlassMenu>
-      }
+      )}
       right={
-        canSearch ? (
+        sel.on ? (
+          <View style={styles.rightRow}>
+            <GlassButton radius={20} border={false} onPress={() => void moveItems(Object.values(sel.items))} style={styles.searchBtn} accessibilityLabel="移動">
+              <FolderInput size={19} color={t.ink} strokeWidth={2} />
+            </GlassButton>
+            <GlassButton radius={20} border={false} onPress={() => void trashItems(Object.values(sel.items))} style={styles.searchBtn} accessibilityLabel="ゴミ箱に入れる">
+              <Trash2 size={19} color={t.red} strokeWidth={2} />
+            </GlassButton>
+          </View>
+        ) : canSearch ? (
           <View style={styles.rightRow}>
             {!showSearch && place === 'google' && auth.status === 'in' ? <DriveMenu mode={ui.mode} /> : null}
             {!showSearch && place === 'google' && auth.status === 'in' ? <AddMenu /> : null}

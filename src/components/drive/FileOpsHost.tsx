@@ -8,7 +8,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Loader } from '@/components/Loader';
 import { Press } from '@/components/Press';
 import { type DFile, getRootId, listChildren } from '@/lib/drive/api';
-import { type Item, type Loc, type Sheet, opsUi } from '@/lib/drive/ops';
+import { type Loc, itemKey, locKey, movable } from '@/lib/drive/items';
+import { type Sheet, opsUi } from '@/lib/drive/ops';
 import { childrenQuery, rootsQuery } from '@/lib/pcTree';
 import { useTheme } from '@/theme';
 
@@ -100,7 +101,7 @@ function TrashSheet({ sheet }: { sheet: Extract<Sheet, { kind: 'trash' }> }) {
   const t = useTheme();
   return (
     <Shell onClose={() => sheet.resolve(false)}>
-      <Text style={[styles.title, { color: t.ink }]} numberOfLines={2}>{`「${sheet.name}」をゴミ箱に入れる`}</Text>
+      <Text style={[styles.title, { color: t.ink }]} numberOfLines={2}>{sheet.title}</Text>
       <Buttons cancel="キャンセル" ok="ゴミ箱に入れる" danger onCancel={() => sheet.resolve(false)} onOk={() => sheet.resolve(true)} />
     </Shell>
   );
@@ -108,7 +109,6 @@ function TrashSheet({ sheet }: { sheet: Extract<Sheet, { kind: 'trash' }> }) {
 
 /* ===== 移動先 ===== */
 type Node = { key: string; name: string; loc: Loc };
-const locKey = (l: Loc) => (l.kind === 'drive' ? 'd:' + l.id : 'p:' + JSON.stringify([l.root, l.path]));
 const sameLoc = (a: Loc, b: Loc) => locKey(a) === locKey(b);
 
 function useKids(open: Set<string>, tops: Node[]) {
@@ -146,8 +146,8 @@ function useKids(open: Set<string>, tops: Node[]) {
 
 function FolderSheet({ sheet }: { sheet: Extract<Sheet, { kind: 'folder' }> }) {
   const t = useTheme();
-  const item: Item = sheet.item;
-  const drive = item.kind === 'drive';
+  const { items } = sheet;
+  const drive = items[0].kind === 'drive';
   const [selected, setSelected] = useState<Loc | null>(null);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [driveRoot, setDriveRoot] = useState<string | null>(null);
@@ -162,18 +162,16 @@ function FolderSheet({ sheet }: { sheet: Extract<Sheet, { kind: 'folder' }> }) {
   }, [drive, driveRoot, roots.data]);
   const kids = useKids(open, tops);
 
-  // 移動元の場所（親）。親へ移しても何も変わらないので選べない
-  const parent: Loc | null = item.kind === 'drive'
-    ? (item.f.parents[0] ? { kind: 'drive', id: item.f.parents[0] } : null)
-    : { kind: 'pc', root: item.root, path: item.path.split('/').slice(0, -1).join('/') };
-  const self: Loc = item.kind === 'drive' ? { kind: 'drive', id: item.f.id } : { kind: 'pc', root: item.root, path: item.path };
-  const blocked = (l: Loc) => sameLoc(l, self) || (parent != null && sameLoc(l, parent));
+  // 動かすもの自身と、全部が今そこにある場所は選べない
+  const selves = new Set(items.map(itemKey));
+  const isSelfLoc = (l: Loc) => selves.has(locKey(l));
+  const blocked = (l: Loc) => isSelfLoc(l) || !movable(items, l).length;
 
   type Row = { node: Node; depth: number; state?: 'load' | 'error' };
   const rows: Row[] = [];
   const walk = (node: Node, depth: number) => {
     rows.push({ node, depth });
-    if (sameLoc(node.loc, self) || !open.has(node.key)) return;
+    if (isSelfLoc(node.loc) || !open.has(node.key)) return;
     const k = kids[node.key];
     if (!k) rows.push({ node: { key: node.key + ':load', name: '', loc: node.loc }, depth: depth + 1, state: 'load' });
     else if (k === 'error') rows.push({ node: { key: node.key + ':err', name: '読み込めませんでした', loc: node.loc }, depth: depth + 1, state: 'error' });
@@ -203,7 +201,7 @@ function FolderSheet({ sheet }: { sheet: Extract<Sheet, { kind: 'folder' }> }) {
           if (state === 'load') return <View key={node.key} style={[styles.row, { paddingLeft: left + 28 }]}><Loader size={16} /></View>;
           if (state === 'error') return <Text key={node.key} style={[styles.rowText, styles.err, { color: t.ink2, paddingLeft: left + 28 }]}>{node.name}</Text>;
           const dis = blocked(node.loc);
-          const isSelf = sameLoc(node.loc, self);
+          const isSelf = isSelfLoc(node.loc);
           const isOpen = open.has(node.key);
           const on = selected != null && sameLoc(selected, node.loc);
           const Chev = isOpen ? ChevronDown : ChevronRight;
