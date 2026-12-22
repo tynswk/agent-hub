@@ -116,7 +116,9 @@ Google DriveとPCで同じ操作を出す。Webでも同じ（`FileMenu` は web
 - 落とせるフォルダに色を付け、閉じたフォルダは 0.7 秒で開き、上下端で自動スクロールする。確認は出さず、移動後のトーストの「元に戻す」で戻す（長押しメニューからの移動も同じ。PC も戻せる）。
 - **外部から**：複数ファイルとフォルダごとに対応し、階層と空のフォルダを保つ（`uploadFiles`）。`.DS_Store`・`Thumbs.db`・`desktop.ini` は除く。一覧の外に落としても画面遷移しない。
 - **複数選択**（`lib/drive/select.ts`）：Web は Ctrl（⌘）／Shift＋クリック、共通は長押しメニューの「選択」。選択中はタップで追加・解除、フォルダの開閉は矢印。ヘッダが件数・移動・ゴミ箱に替わる。選択中の行をつかむと全部動く。親子を両方選んだときは親だけ動かす。場所や表示を替えると解除、Web は Esc でも解除。
-- **実装**：Web は `components/drive/dnd.web.tsx`（HTML5）。ネイティブの `dnd.tsx` は今は素通しで、iOS は専用モジュールで対応する予定。Drive⇔PC 間とアプリの外へのドラッグは対象外。
+- **実装**：Web は `components/drive/dnd.web.tsx`（HTML5）、iOS は `dnd.ios.tsx`＋`modules/file-dnd`（行に `UIDragInteraction`、一覧に `UIDropInteraction` を1つ）。可否の判定・色付け・自動展開・自動スクロールはネイティブで完結し、JS とはキーだけをやり取りする。外部ファイルは `Caches/file-dnd/` へ写してからアップロードし、終わったら消す。アプリの別ウインドウへも落とせる。ドラッグ中に別の行をタップすると足せる。Drive⇔PC 間とアプリの外へのドラッグは対象外。
+- **iOS の行メニュー**：SwiftUI の `Menu` を重ねる方式は長押しがドラッグと競合するため、行だけ `UIContextMenuInteraction` にした（長押しで行が浮き、そのまま動かすとドラッグ）。ヘッダなどのメニューは `GlassMenu` のまま。
+- ネイティブ依存が増えたので `runtimeVersion` は "4"（v1.0.5）。
 
 ## OTA 配信と iOS 実機調整（v1.0.2〜）
 

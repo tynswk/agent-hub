@@ -1,13 +1,13 @@
 'use no memo';
 import { useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight, Folder, FolderOpen, Pin } from 'lucide-react-native';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DragRow, DropArea } from '@/components/drive/dnd';
+import { DragRow, DropArea, nativeRowMenu } from '@/components/drive/dnd';
 import { FileName, kindIcon, SelectMark } from '@/components/drive/parts';
 import { previewKind } from '@/components/pc/fileContent';
-import { GlassMenu } from '@/components/GlassMenu';
+import { GlassMenu, type MenuItem } from '@/components/GlassMenu';
 import { Skeleton, SkeletonGate, SkeletonText } from '@/components/Skeleton';
 import { Press } from '@/components/Press';
 import { toast } from '@/components/Toast';
@@ -38,6 +38,15 @@ type PcItem = Extract<Item, { kind: 'pc' }>;
 const folderItem = ({ root, path, name }: PcPin): PcItem => ({ kind: 'pc', root, path, name, dir: true, protect: path === '' });
 const fileItem = (root: string, { path, name }: PcEntry): PcItem => ({ kind: 'pc', root, path, name, dir: false });
 const into = (root: string, path: string): Target => ({ loc: { kind: 'pc', root, path }, chain: [] });
+
+// iOS は DragRow が純正の長押しメニューを出すので、行は長押しを受けるだけ（離したときに開かないように）
+const noop = () => {};
+function RowMenu({ items, onPrimaryAction, children }: {
+  items: MenuItem[]; onPrimaryAction: () => void; children: (open: () => void) => ReactNode;
+}) {
+  if (nativeRowMenu) return <>{children(noop)}</>;
+  return <GlassMenu width={240} onPrimaryAction={onPrimaryAction} items={items}>{children}</GlassMenu>;
+}
 
 function errorText(error: unknown) {
   if (error instanceof ApiError && error.status < 500) return 'この場所を開けませんでした';
@@ -178,8 +187,8 @@ export function PcTreeList() {
       const selected = selecting ? checked : sel?.kind === 'pc' && sel.root === row.root && sel.path === path;
       const open = () => openPcFile({ root: row.root, path, name, size, t: modified });
       return (
-        <DragRow item={it} target={into(row.root, parentPath(path))}>
-        <GlassMenu width={240} onPrimaryAction={() => pressItem(undefined, it, open)} items={manageItems(it, false)}>
+        <DragRow item={it} target={into(row.root, parentPath(path))} menu={manageItems(it, false)}>
+        <RowMenu onPrimaryAction={() => pressItem(undefined, it, open)} items={manageItems(it, false)}>
           {(showMenu) => (
             <Press style={[rowStyle, selected && { backgroundColor: t.freshBg }]} accessibilityRole="button" accessibilityLabel={name}
               onPress={(e) => pressItem(e, it, open)} onLongPress={showMenu} delayLongPress={380}>
@@ -188,7 +197,7 @@ export function PcTreeList() {
               <Text style={[styles.secondary, { color: t.ink2 }]}>{ago(modified)}</Text>
             </Press>
           )}
-        </GlassMenu>
+        </RowMenu>
         </DragRow>
       );
     }
@@ -208,12 +217,13 @@ export function PcTreeList() {
       }
     };
     const press = (e?: Parameters<typeof pressItem>[0]) => (marked || !isPin ? pressItem(e, it, select) : select());
+    const items: MenuItem[] = [{
+      key: 'pin', label: pinned.has(pcKey(folder)) ? 'ピンを外す' : 'ピン留め',
+      onSelect: () => void togglePcPin(folder),
+    }, ...folderMenuItems({ kind: 'pc', root: folder.root, path: folder.path }, it)];
     return (
-      <DragRow item={isPin ? null : it} target={into(folder.root, folder.path)} folder spring={isPin || row.open ? undefined : select}>
-      <GlassMenu width={240} onPrimaryAction={() => press()} items={[{
-        key: 'pin', label: pinned.has(pcKey(folder)) ? 'ピンを外す' : 'ピン留め',
-        onSelect: () => void togglePcPin(folder),
-      }, ...folderMenuItems({ kind: 'pc', root: folder.root, path: folder.path }, it)]}>
+      <DragRow item={isPin ? null : it} target={into(folder.root, folder.path)} folder spring={isPin || row.open ? undefined : select} menu={items}>
+      <RowMenu onPrimaryAction={() => press()} items={items}>
         {(showMenu) => (
           <Press style={[rowStyle, checked && { backgroundColor: t.freshBg }]} accessibilityRole="button" accessibilityLabel={folder.name}
             accessibilityState={isPin ? undefined : { expanded: row.open }}
@@ -226,7 +236,7 @@ export function PcTreeList() {
             <View style={styles.name}><FileName name={folder.name} folder style={{ color: t.ink, fontSize: 16 }} /></View>
           </Press>
         )}
-      </GlassMenu>
+      </RowMenu>
       </DragRow>
     );
   }

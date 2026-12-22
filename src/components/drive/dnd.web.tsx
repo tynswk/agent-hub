@@ -10,6 +10,8 @@ import { clearSel, withSelection } from '@/lib/drive/select';
 import { createStore } from '@/lib/kakeibo';
 import { useTheme } from '@/theme';
 
+export const nativeRowMenu: boolean = false;
+
 const MARK = 'data-dnd-row';
 const SPRING_MS = 700;
 const EDGE = 48; // 上下端からこの幅に入ると自動でスクロールする

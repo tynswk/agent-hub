@@ -10,7 +10,7 @@ import { useFileMenu } from '@/components/drive/FileMenu';
 import { FileRow, useTick } from '@/components/drive/RecentList';
 import { Skeleton, SkeletonGate, SkeletonText } from '@/components/Skeleton';
 import { FileName, SelectMark } from '@/components/drive/parts';
-import { DragRow, DropArea } from '@/components/drive/dnd';
+import { DragRow, DropArea, nativeRowMenu } from '@/components/drive/dnd';
 import { GlassMenu, type GlassMenuHandle, type MenuItem } from '@/components/GlassMenu';
 import { Press } from '@/components/Press';
 import { type DFile, FOLDER, getRootId, reg } from '@/lib/drive/api';
@@ -90,6 +90,7 @@ function DirRow({
     <Press
       onPress={(e) => pressItem(e, it, toggle)}
       onLongPress={() => {
+        if (nativeRowMenu) return; // メニューは DragRow が出す。離したときに開閉しないよう長押しだけ受ける
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         ref.current?.measureInWindow((x, y, w, h) => onMenu(n, { x, y, w, h }));
       }}
@@ -116,8 +117,8 @@ function DirRow({
   );
   return (
     <Animated.View entering={FadeIn.duration(140)}>
-      <DragRow item={it} target={into([...n.chain, n.id])} folder spring={n.open ? undefined : toggle}>
-      <GlassMenu
+      <DragRow item={it} target={into([...n.chain, n.id])} folder spring={n.open ? undefined : toggle} menu={dirItems(n, pinned)}>
+      {nativeRowMenu ? content : <GlassMenu
         onPrimaryAction={() => pressItem(undefined, it, toggle)}
         items={dirItems(n, pinned)}
       >
@@ -126,7 +127,7 @@ function DirRow({
             {content}
           </View>
         )}
-      </GlassMenu>
+      </GlassMenu>}
       </DragRow>
     </Animated.View>
   );
@@ -264,9 +265,10 @@ export function TreeList({ onOpen }: { onOpen: (f: DFile) => void }) {
             );
           if (n.t === 'file')
             return (
-              <DragRow item={{ kind: 'drive', f: n.f, chain: n.chain }} target={into(n.chain)}>
-                <FileRow f={n.f} chain={n.chain} tree indent={14 + n.depth * INDENT} onOpen={onOpen} onMenu={onFileMenu} />
-              </DragRow>
+              <FileRow
+                f={n.f} chain={n.chain} target={into(n.chain)} tree indent={14 + n.depth * INDENT}
+                onOpen={onOpen} onMenu={onFileMenu}
+              />
             );
           if (n.t === 'load') return <LoadRow depth={n.depth} />;
           return (

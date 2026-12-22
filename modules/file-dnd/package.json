@@ -1,0 +1,7 @@
+{
+  "name": "file-dnd",
+  "version": "1.0.0",
+  "description": "ファイル一覧の純正ドラッグ＆ドロップと長押しメニュー（iOS）",
+  "main": "src/index.ts",
+  "license": "MIT"
+}

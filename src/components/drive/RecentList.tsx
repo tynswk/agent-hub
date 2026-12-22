@@ -3,12 +3,12 @@ import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect } from 'expo-router';
 import { ArrowDownToLine, ArrowUp, ChevronDown } from 'lucide-react-native';
-import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ComponentRef, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type OpenMenu, driveFileItems, useFileMenu } from '@/components/drive/FileMenu';
-import { DropArea } from '@/components/drive/dnd';
+import { DragRow, DropArea, nativeRowMenu } from '@/components/drive/dnd';
 import { FileName, KindIcon, SelectMark } from '@/components/drive/parts';
 import { GlassMenu } from '@/components/GlassMenu';
 import { Press } from '@/components/Press';
@@ -19,6 +19,7 @@ import { ALL, checkRecent, driveUi, loadRecent, pinStore, recentStore, setScope 
 import { nowPlaying } from '@/lib/drive/media';
 import { usePreviewSel } from '@/lib/drive/preview';
 import { useOfflineRow } from '@/lib/drive/offline';
+import type { Target } from '@/lib/drive/items';
 import { pressItem, setSelectOrder, useSelected } from '@/lib/drive/select';
 import { ago, freshness, groupOf } from '@/lib/drive/util';
 import { BAR_H, HEADER_H, useTheme } from '@/theme';
@@ -41,8 +42,10 @@ export function FileRow({
   indent = 0,
   onOpen,
   onMenu,
+  target,
 }: {
   f: DFile;
+  target?: Target; // ツリーのみ。あるときだけドラッグできる
   chain?: string[]; // 上位フォルダのID（ツリーのみ）
   tree?: boolean;
   indent?: number;
@@ -68,6 +71,7 @@ export function FileRow({
       onLongPress={
         menu
           ? () => {
+              if (nativeRowMenu) return; // メニューは DragRow が出す。離したときに開かないよう長押しだけ受ける
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
               box.current?.measureInWindow((x, y, w, h) => onMenu(it, { x, y, w, h }));
             }
@@ -99,15 +103,21 @@ export function FileRow({
     ) : null}
     </View>
   );
-  // iOS はフォルダ行と同じネイティブ UIMenu（画面をふさがない）。タップは onPrimaryAction で開く
-  if (menu && Platform.OS === 'ios') {
-    return (
-      <GlassMenu onPrimaryAction={() => pressItem(undefined, it, () => onOpen(f))} items={driveFileItems(it, off.saved || off.progress != null)}>
+  const items = menu && Platform.OS === 'ios' ? driveFileItems(it, off.saved || off.progress != null) : undefined;
+  const row = (inner: ReactNode) => (
+    <DragRow item={target ? it : null} target={target} menu={items}>
+      {inner}
+    </DragRow>
+  );
+  // 専用モジュールがない iOS（Expo Go など）は、行に重ねた UIMenu で代える
+  if (items && !nativeRowMenu) {
+    return row(
+      <GlassMenu onPrimaryAction={() => pressItem(undefined, it, () => onOpen(f))} items={items}>
         {() => body}
-      </GlassMenu>
+      </GlassMenu>,
     );
   }
-  return body;
+  return row(body);
 }
 
 // 行と同じ寸法の読み込み表示（treeRows：ツリーの行＝パスなし）
