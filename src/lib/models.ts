@@ -1,10 +1,11 @@
 // 新規セッションのモデル一覧（dots-pwa-sessions/app.js と同じ）
 export type Kind = 'claude' | 'agy';
 
+// 版を付けない別名で送り、最新版への解決は Claude Code CLI に任せる（Host ADR-0013）
 export const CLAUDE_MODELS: [string, string][] = [
-  ['claude-opus-5-5', 'Opus 5.5'],
-  ['claude-sonnet-5-5', 'Sonnet 5.5'],
-  ['claude-haiku-5-5', 'Haiku 5.5'],
+  ['opus', 'Opus'],
+  ['sonnet', 'Sonnet'],
+  ['haiku', 'Haiku'],
 ];
 export const AGY_MODELS: [string, string][] = [
   ['gemini-4-neon-medium', 'Neon Medium'],
