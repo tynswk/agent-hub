@@ -6,7 +6,9 @@ import { Wllama } from './wllama/index.js';
 const MODEL =
   'https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF/resolve/437115d67f543bcf630eac1cdc0735f8cdee4b2e/plamo-3-translate-0.8b-Q4_K_M.gguf';
 const TOTAL = 573126848;
-const IDLE_MS = 3 * 60 * 1000; // 使わなければメモリから外す
+// 使わなければメモリから外すまでの時間。見ている間は長く、裏に回っている間は短く
+const IDLE_MS = 15 * 60 * 1000;
+const HIDDEN_MS = 3 * 60 * 1000;
 const STALL = { gpu: 15, cpu: 120, load: 90 }; // 秒。この間なにも進まなければ、止まったとみなして作り直す
 const PIECE = 700; // 長い段落はこの文字数を目安に文の切れ目で分けて訳す
 const KEEP = 2000; // 訳文の保存数
@@ -146,8 +148,11 @@ function rest() {
     if (busy) return rest();
     await unload();
     setState('saved');
-  }, IDLE_MS);
+  }, document.hidden ? HIDDEN_MS : IDLE_MS);
 }
+document.addEventListener('visibilitychange', () => {
+  if (engine) rest();
+});
 
 // ---- 翻訳
 const clean = (s) => s.replace(/<\|/g, '< |'); // 制御記号として読まれないように
