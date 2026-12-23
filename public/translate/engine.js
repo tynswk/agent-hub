@@ -7,6 +7,8 @@ const MODEL =
   'https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF/resolve/437115d67f543bcf630eac1cdc0735f8cdee4b2e/plamo-3-translate-0.8b-Q4_K_M.gguf';
 const TOTAL = 573126848;
 const IDLE_MS = 3 * 60 * 1000; // 使わなければメモリから外す
+const STALL = { gpu: 15, cpu: 120, load: 90 }; // 秒。この間なにも進まなければ、止まったとみなして作り直す
+const PIECE = 700; // 長い段落はこの文字数を目安に文の切れ目で分けて訳す
 const KEEP = 2000; // 訳文の保存数
 // 固有名詞の訳し間違いを防ぐ
 const GLOSSARY = [
@@ -25,6 +27,7 @@ let state = 'none'; // none（モデルなし）/ download / saved / loading / r
 let idle = 0;
 let queue = [];
 let busy = false;
+let onGpu = false;
 
 function send(type, body) {
   const msg = { channel: 'hub-translate', v: 1, type, ...body };
@@ -80,13 +83,26 @@ async function saved() {
 }
 // CPU だけだと1本のスレッドでしか動かず、短い段落に20秒近くかかる。GPU が使えるときは必ず使う
 const wantsGpu = () => !!navigator.gpu;
+// 画面が裏に回って止まっていた時間は数えない（時計ではなく、動いていた秒数で測る）
+function watch(seconds, onStall) {
+  let quiet = 0;
+  const t = setInterval(() => {
+    if (++quiet < seconds) return;
+    clearInterval(t);
+    onStall();
+  }, 1000);
+  return { alive: () => (quiet = 0), stop: () => clearInterval(t) };
+}
 async function open(gpu) {
   const w = make();
+  onGpu = gpu;
+  const dog = watch(STALL.load, () => void w.exit().catch(() => undefined));
   try {
     await w.loadModelFromUrl(MODEL, {
-      n_ctx: 4096,
+      n_ctx: 2048,
       n_gpu_layers: gpu ? 99 : 0,
       progressCallback: ({ loaded, total }) => {
+        dog.alive();
         if (state === 'download') setState('download', { loaded, total });
       },
     });
@@ -94,6 +110,8 @@ async function open(gpu) {
   } catch (e) {
     await w.exit().catch(() => undefined);
     throw e;
+  } finally {
+    dog.stop();
   }
 }
 function load() {
@@ -144,33 +162,63 @@ function prompt(text) {
 }
 // 訳文のうち、文として終わっているところまで
 const whole = (s) => (/^[\s\S]*(?:[。！？][」』）)]*|\n)/.exec(s) || [''])[0].trim();
-async function translate(text, onPart) {
-  const hit = await recall(text);
-  if (hit) return hit;
+function pieces(text) {
+  const list = window.Intl?.Segmenter
+    ? Array.from(new Intl.Segmenter('en', { granularity: 'sentence' }).segment(text), (x) => x.segment)
+    : text.split(/(?<=\n)/);
+  const out = [''];
+  for (const s of list.flatMap((x) => x.match(/[\s\S]{1,1400}/g) || [])) {
+    if (out[out.length - 1] && out[out.length - 1].length + s.length > PIECE) out.push('');
+    out[out.length - 1] += s;
+  }
+  return out.filter((x) => x.trim());
+}
+async function piece(text, onPart) {
   const w = await load();
   rest();
-  const chunks = await w.createCompletion({
-    stream: true,
-    prompt: prompt(text),
-    temperature: 0,
-    max_tokens: Math.min(1500, 80 + text.length),
-    stop: ['<|plamo:tag|>', '<|plamo:bos|>'],
-  });
+  const dog = watch(onGpu ? STALL.gpu : STALL.cpu, () => void unload());
   let out = '';
   let end = null;
   let shown = '';
-  for await (const chunk of chunks) {
-    const c = chunk.choices[0];
-    if (!c) continue;
-    out += c.text || '';
-    end = c.finish_reason || end;
-    const part = whole(out);
-    if (part.length > shown.length) onPart((shown = part));
+  try {
+    const chunks = await w.createCompletion({
+      stream: true,
+      prompt: prompt(text.trim()),
+      temperature: 0,
+      max_tokens: Math.min(900, 80 + text.length),
+      stop: ['<|plamo:tag|>', '<|plamo:bos|>'],
+    });
+    for await (const chunk of chunks) {
+      dog.alive();
+      const c = chunk.choices[0];
+      if (!c) continue;
+      out += c.text || '';
+      end = c.finish_reason || end;
+      const part = whole(out);
+      if (part.length > shown.length) onPart((shown = part));
+    }
+  } finally {
+    dog.stop();
   }
-  const ja = out.trim();
-  if (!ja || end === 'length') return null; // 途中で切れた訳は出さない
-  await remember(text, ja);
-  return ja;
+  return end === 'length' ? '' : out.trim(); // 途中で切れた訳は出さない
+}
+async function translate(text, onPart) {
+  const hit = await recall(text);
+  if (hit) return hit;
+  let done = '';
+  for (const p of pieces(text)) {
+    const part = (s) => onPart(done + s);
+    // 止まった・壊れたときは、エンジンを作り直して1回だけやり直す
+    const ja = await piece(p, part).catch(async () => {
+      await unload();
+      return piece(p, part);
+    });
+    if (!ja) return null;
+    done += ja + (/\n\s*$/.test(p) ? '\n' : '');
+  }
+  const ja = done.trim();
+  if (ja) await remember(text, ja);
+  return ja || null;
 }
 async function pump() {
   if (busy) return;
@@ -179,6 +227,7 @@ async function pump() {
     while (queue.length) {
       const { id, text } = queue.shift();
       const ja = await translate(text, (part) => send('partial', { id, text: part })).catch(() => null);
+      if (!ja && engine) await unload(); // 次の段落に不調を持ち越さない
       send('result', { id, text: ja });
     }
   } finally {

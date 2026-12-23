@@ -58,6 +58,27 @@ export function attachEngine(post: ((m: object) => void) | null) {
 export function engineFailed() {
   giveUp();
   translation.set({ state: 'error' });
+  retryLater();
+}
+// 失敗したら時間を置いてやり直す。続けて失敗するときは、アプリに戻ってくるまで待つ
+const RETRY_MS = 15000;
+const MAX_FAILS = 3;
+let fails = 0;
+let retry: ReturnType<typeof setTimeout> | undefined;
+let restart: () => void = () => send({ type: 'check' });
+export function setEngineRestart(fn: () => void) {
+  restart = fn;
+}
+function retryLater() {
+  fails += 1;
+  clearTimeout(retry);
+  if (fails <= MAX_FAILS) retry = setTimeout(() => restart(), RETRY_MS);
+}
+export function engineResume() {
+  fails = 0;
+  if (!translation.get().on || translation.get().state !== 'error') return;
+  clearTimeout(retry);
+  restart();
 }
 export function onEngineMessage(raw: unknown) {
   let m = raw as Record<string, unknown> | null;
@@ -75,12 +96,17 @@ export function onEngineMessage(raw: unknown) {
     return;
   }
   if (m.type === 'result' && typeof m.id === 'number') {
+    if (typeof m.text === 'string') fails = 0;
     if (waiting.delete(m.id)) onResult(m.id, typeof m.text === 'string' ? m.text : null, false);
     return;
   }
   if (m.type !== 'state') return;
   const state = m.state as EngineState;
   translation.set({ state, loaded: typeof m.loaded === 'number' ? m.loaded : 0 });
+  if (state === 'error') {
+    giveUp();
+    retryLater();
+  }
   if (state === 'none') {
     if (removing) {
       removing = false;
