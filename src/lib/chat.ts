@@ -5,7 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import { toast } from '@/components/Toast';
-import { ApiError, apiGet, apiSend } from '@/lib/api';
+import { API_BASE, ApiError, apiGet, apiSend } from '@/lib/api';
 import { createStore } from '@/lib/kakeibo';
 import { queryClient } from '@/lib/queryClient';
 
@@ -72,7 +72,9 @@ export type HubOut =
   | { type: 'theme'; dark: boolean }
   | { type: 'resume' }
   | { type: 'context' }
-  | { type: 'action'; id: string };
+  | { type: 'action'; id: string }
+  // アプリが画像とファイルを開けることを画面に知らせる
+  | { type: 'caps'; viewer: boolean };
 
 // 画面→アプリ
 export type HubIn =
@@ -85,8 +87,24 @@ export type HubIn =
   | { type: 'haptic'; kind: string }
   | { type: 'context'; chatId: string; parts: ContextParts | null }
   | { type: 'swipe' }
+  | HubPicture
+  | HubSentFile
   | HubDrag
   | { type: 'hscroll'; on: boolean };
+
+// 押された画像。rect は画面（幅 view）の中での位置、w・h は元の大きさ、thumb は読み込みまで出す小さい写し
+export type HubPicture = {
+  type: 'image';
+  url: string;
+  name: string;
+  w: number;
+  h: number;
+  thumb: string;
+  rect: { x: number; y: number; w: number; h: number };
+  view: number;
+};
+// AI が送ったファイル（自宅PCのドライブと、その中のパス）
+export type HubSentFile = { type: 'file'; root: string; path: string; name: string; size: number };
 
 // 画面の中での右へのドラッグ。x は動いた量（px）、vx は速さ（px/ms。v は版番号なので使えない）
 export type HubDrag = { type: 'drag'; phase: 'start' | 'move' | 'end' | 'cancel'; x: number; vx: number };
@@ -97,6 +115,17 @@ export type ContextParts = { user: number; answer: number; think: number; tool: 
 export const HUB_CHANNEL = 'hub-chat';
 export const HUB_V = 1;
 export const STRATA_PATH = '/strata/?hub=1';
+
+const pcContent = (root: string, path: string) =>
+  `${API_BASE}/api/files/content?root=${encodeURIComponent(root)}&path=${encodeURIComponent(path)}`;
+const DATA_IMAGE = /^data:image\/(png|jpeg|webp|gif);base64,/;
+// 画面が指せるのは、チャットの画像・自宅PCのファイル・埋め込みの画像だけ
+function pictureUrl(url: string, file: Record<string, unknown> | null): string {
+  if (file) return DRIVE.test(str(file.root)) && str(file.path) ? pcContent(str(file.root), str(file.path)) : '';
+  if (/^tool-media\/[0-9a-f]{64}\.(png|jpg|webp)$/.test(url)) return `${API_BASE}/strata/${url}`;
+  return DATA_IMAGE.test(url) ? url : '';
+}
+const DRIVE = /^drive-[A-Z]$/;
 
 // ---- メッセージの封筒
 
@@ -178,6 +207,25 @@ export function parseHubIn(raw: unknown): HubIn | null {
     }
     case 'swipe':
       return { type: 'swipe' };
+    case 'image': {
+      const r = obj(m.rect);
+      const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+      const url = pictureUrl(str(m.url), obj(m.file));
+      if (!r || !url || !(n(m.w) > 0) || !(n(m.h) > 0)) return null;
+      return {
+        type: 'image',
+        url,
+        name: str(m.name) || 'image.jpg',
+        w: n(m.w),
+        h: n(m.h),
+        thumb: DATA_IMAGE.test(str(m.thumb)) ? str(m.thumb) : '',
+        rect: { x: n(r.x), y: n(r.y), w: n(r.w), h: n(r.h) },
+        view: n(m.view),
+      };
+    }
+    case 'file':
+      if (!DRIVE.test(str(m.root)) || !str(m.path)) return null;
+      return { type: 'file', root: str(m.root), path: str(m.path), name: str(m.name), size: typeof m.size === 'number' ? m.size : 0 };
     case 'drag': {
       const phase = str(m.phase);
       if (phase !== 'start' && phase !== 'move' && phase !== 'end' && phase !== 'cancel') return null;

@@ -1,17 +1,19 @@
 'use no memo';
 // チャットタブ：Strata の hub モード画面（WebView / iframe）をネイティブの部品で包む。仕様は ADR-0010
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChatTitle, ContextButton } from '@/components/chat/ChatHeader';
 import { type DrawerHandle, SIDEBAR_W, SidebarBody, SwipeDrawer } from '@/components/chat/ChatSidebar';
 import { ChatWeb } from '@/components/chat/ChatWeb';
+import { ImageZoom, type ZoomImage } from '@/components/chat/ImageZoom';
 import { Composer } from '@/components/chat/Composer';
 import type { ChatWebHandle } from '@/components/chat/types';
 import { ScreenShell } from '@/components/ScreenShell';
 import { BodySkeleton } from '@/components/Skeleton';
 import { media } from '@/lib/drive/media';
+import { useFileOpeners } from '@/lib/drive/open';
 import {
   type HubIn,
   type HubOut,
@@ -39,6 +41,10 @@ export default function ChatScreen() {
   const drawer = useRef<DrawerHandle>(null);
   const [docked, setDocked] = useState(true);
   const [hscroll, setHscroll] = useState(false);
+  const { openPcFile } = useFileOpeners();
+  // 押された画像。画面の中の位置を、ウインドウの中の位置に直して拡大画面へ渡す
+  const webBox = useRef<ComponentRef<typeof View>>(null);
+  const [zoom, setZoom] = useState<ZoomImage | null>(null);
   const showDocked = useCallback(() => setDocked(true), []);
 
   // ---- 前面かつ AppState active のときだけ状態を取る。前面復帰・タブ再表示で resume
@@ -109,13 +115,23 @@ export default function ChatScreen() {
       if (msg.type === 'drag') return drawer.current?.drag(msg);
       if (msg.type === 'swipe') return compact ? drawer.current?.swipe() : setDocked(true);
       if (msg.type === 'hscroll') return setHscroll(msg.on);
+      if (msg.type === 'file') return openPcFile(msg, true);
+      if (msg.type === 'image') {
+        const { rect: r, view } = msg;
+        webBox.current?.measureInWindow((x, y, width) => {
+          const k = view > 0 && width > 0 ? width / view : 1;
+          setZoom({ ...msg, rect: { x: x + r.x * k, y: y + r.y * k, w: r.w * k, h: r.h * k } });
+        });
+        return;
+      }
       handleHubMessage(msg);
       if (msg.type === 'ready') {
         post(themeMsg.current);
         post(insetsMsg.current);
+        post({ type: 'caps', viewer: true });
       }
     },
-    [post, compact],
+    [post, compact, openPcFile],
   );
 
   const onReset = useCallback(() => {
@@ -131,7 +147,7 @@ export default function ChatScreen() {
       right={<ContextButton status={status.data} />}
     >
       <View style={styles.flex}>
-        <View style={[styles.flex, { marginBottom: webLift }]}>
+        <View ref={webBox} collapsable={false} style={[styles.flex, { marginBottom: webLift }]}>
           <ChatWeb
             ref={web}
             onMessage={onMessage}
@@ -172,6 +188,7 @@ export default function ChatScreen() {
           {main}
         </SwipeDrawer>
       </PaneCtx.Provider>
+      <ImageZoom image={zoom} onClosed={() => setZoom(null)} />
     </View>
   );
 }
