@@ -75,8 +75,8 @@ export type HubOut =
   | { type: 'action'; id: string }
   // アプリが画像とファイルを開けることを画面に知らせる
   | { type: 'caps'; viewer: boolean; translate: boolean }
-  // 思考の段落の訳。訳せなかったときは null
-  | { type: 'translated'; id: number; text: string | null };
+  // 思考の段落の訳。partial は1文そろうたびの途中経過（そこまでの全文）、訳せなかったときは null
+  | { type: 'translated'; id: number; text: string | null; partial: boolean };
 
 // 画面→アプリ
 export type HubIn =

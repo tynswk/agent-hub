@@ -26,7 +26,7 @@ void AsyncStorage.getItem(KEY)
   .catch(() => undefined);
 
 let poster: ((m: object) => void) | null = null;
-let onResult: (id: number, text: string | null) => void = () => undefined;
+let onResult: (id: number, text: string | null, partial: boolean) => void = () => undefined;
 let removing = false;
 const waiting = new Set<number>();
 const send = (m: ToEngine) => poster?.({ channel: TRANSLATE_CHANNEL, v: 1, ...m });
@@ -40,8 +40,13 @@ export function runTranslation(items: { id: number; text: string }[]) {
     send({ type: 'run', ...it });
   }
 }
+// チャットの画面が読み直された。前の画面の頼みは捨てる
+export function dropTranslations() {
+  waiting.clear();
+  send({ type: 'clear' });
+}
 function giveUp() {
-  waiting.forEach((id) => onResult(id, null));
+  waiting.forEach((id) => onResult(id, null, false));
   waiting.clear();
 }
 
@@ -65,8 +70,12 @@ export function onEngineMessage(raw: unknown) {
   }
   if (!m || typeof m !== 'object' || m.channel !== TRANSLATE_CHANNEL || m.v !== 1) return;
   if (m.type === 'ready') return send({ type: 'check' });
+  if (m.type === 'partial' && typeof m.id === 'number' && typeof m.text === 'string') {
+    if (waiting.has(m.id)) onResult(m.id, m.text, true);
+    return;
+  }
   if (m.type === 'result' && typeof m.id === 'number') {
-    if (waiting.delete(m.id)) onResult(m.id, typeof m.text === 'string' ? m.text : null);
+    if (waiting.delete(m.id)) onResult(m.id, typeof m.text === 'string' ? m.text : null, false);
     return;
   }
   if (m.type !== 'state') return;

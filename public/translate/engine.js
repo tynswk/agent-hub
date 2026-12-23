@@ -1,5 +1,5 @@
 // 思考を日本語にする翻訳エンジン（docs/SPEC.md「思考の日本語表示」）。見えない画面として動き、訳すのも保存もこの端末の中だけ。
-// 受け取る: check / load / run{id,text} / unload / remove　　送る: state{state,loaded,total,error} / result{id,text}
+// 受け取る: check / load / run{id,text} / clear / remove　　送る: state{state,loaded,total,error} / partial{id,text}（1文そろうたび、そこまでの全文）/ result{id,text}
 import { Wllama } from './wllama/index.js';
 
 // 版を固定する（main は中身が変わりうる）
@@ -142,20 +142,33 @@ function prompt(text) {
     '<|plamo:tag|>output<|plamo:key|>lang<|plamo:val|>ja<|plamo:key|>form<|plamo:val|>plain<|plamo:msg|>'
   );
 }
-async function translate(text) {
+// 訳文のうち、文として終わっているところまで
+const whole = (s) => (/^[\s\S]*(?:[。！？][」』）)]*|\n)/.exec(s) || [''])[0].trim();
+async function translate(text, onPart) {
   const hit = await recall(text);
   if (hit) return hit;
   const w = await load();
   rest();
-  const r = await w.createCompletion({
+  const chunks = await w.createCompletion({
+    stream: true,
     prompt: prompt(text),
     temperature: 0,
     max_tokens: Math.min(1500, 80 + text.length),
     stop: ['<|plamo:tag|>', '<|plamo:bos|>'],
   });
-  const c = r.choices[0];
-  const ja = c.text.trim();
-  if (!ja || c.finish_reason === 'length') return null; // 途中で切れた訳は出さない
+  let out = '';
+  let end = null;
+  let shown = '';
+  for await (const chunk of chunks) {
+    const c = chunk.choices[0];
+    if (!c) continue;
+    out += c.text || '';
+    end = c.finish_reason || end;
+    const part = whole(out);
+    if (part.length > shown.length) onPart((shown = part));
+  }
+  const ja = out.trim();
+  if (!ja || end === 'length') return null; // 途中で切れた訳は出さない
   await remember(text, ja);
   return ja;
 }
@@ -165,7 +178,7 @@ async function pump() {
   try {
     while (queue.length) {
       const { id, text } = queue.shift();
-      const ja = await translate(text).catch(() => null);
+      const ja = await translate(text, (part) => send('partial', { id, text: part })).catch(() => null);
       send('result', { id, text: ja });
     }
   } finally {

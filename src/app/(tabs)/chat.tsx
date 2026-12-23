@@ -15,7 +15,7 @@ import { ScreenShell } from '@/components/ScreenShell';
 import { BodySkeleton } from '@/components/Skeleton';
 import { media } from '@/lib/drive/media';
 import { useFileOpeners } from '@/lib/drive/open';
-import { canTranslate, runTranslation, setTranslationResult, translation } from '@/lib/translate';
+import { canTranslate, dropTranslations, runTranslation, setTranslationResult, translation } from '@/lib/translate';
 import {
   type HubIn,
   type HubOut,
@@ -120,7 +120,7 @@ export default function ChatScreen() {
     capsMsg.current = { type: 'caps', viewer: true, translate };
     if (chatUi.get().ready) post(capsMsg.current);
   }, [translate, post]);
-  useEffect(() => setTranslationResult((id, text) => post({ type: 'translated', id, text })), [post]);
+  useEffect(() => setTranslationResult((id, text, partial) => post({ type: 'translated', id, text, partial })), [post]);
 
   const onMessage = useCallback(
     (msg: HubIn) => {
@@ -141,6 +141,7 @@ export default function ChatScreen() {
       if (msg.type === 'ready') {
         post(themeMsg.current);
         post(insetsMsg.current);
+        dropTranslations();
         post(capsMsg.current);
       }
     },
