@@ -165,6 +165,10 @@ Google DriveとPCで同じ操作を出す。Webでも同じ（`FileMenu` は web
 - **メッセージ**：`ready` 前の `post` は溜めて順に送る。アプリ→画面は `injectJavaScript` で `window.StrataHub.receive(...)`（U+2028/2029・`<` を逃がす）。受信は channel `hub-chat`・v 1 のものだけ。Web は `event.origin`（`EXPO_PUBLIC_API_BASE` か location のオリジン）と `event.source`（iframe の window）を検証。`resume` は前面復帰とタブ再表示で送る（初回表示は除く）。
 - **返答の並び**：思考・ツール・本文を起きた順に並べる（Strata `web/app.js` の `hubParts`）。本文と本文の間の思考・ツールは1行（`ツール4件・画像1枚`、生成中はいまの動作）に畳み、押すと開く。承認待ち・AIが作った画像・送られたファイルは畳まず外に出す。AIが見た画像は「画像を確認しました」とサムネ。
 - **画像とファイルを開く**：アプリは ready のあと `caps`（`viewer: true`）を送り、受けた画面だけが `image`・`file` を送る。`image` は `components/chat/ImageZoom.tsx`（押した場所から 0.32 秒で広がる、ピンチ6倍まで、ダブルタップ2.5倍、下へ払うか × で戻る）。開けるのは `tool-media/`・自宅PCのファイル・`data:image` だけ（`pictureUrl`）。`file` は `pc-viewer` で開く。送るのは pc-tools の `send_file` で、画面はその結果の行（`送信しました: C:\… (n bytes)`）からカードか画像を作る。共有シートの「画像を保存」は、本体に `NSPhotoLibraryAddUsageDescription` が無いので外している。
+- **思考の日本語表示**：設定「思考を日本語で表示」（端末ごと、既定はオフ）。オンで PLaMo 3 Translate 0.8B（Q4_K_M・573MB、版を固定）を Hugging Face からこの端末の OPFS に取り込み、オフで消す。訳すのは端末の中だけで、文章は外へ送らない。
+  - 翻訳エンジンは `public/translate/`（Web版と一緒に `/app/translate/` へ配信、wllama 4.1.0。`compat.wasm` は Safari 用）。iOS は見えない WebView、Web は見えない iframe（`TranslateHost`）で、チャットの画面とは別に動く。**`engine.js` を直したら `publish_web.py`**（iOS もそこから読む）。
+  - 使える状態を `caps` の `translate` で画面に知らせる。画面（Strata `web/hub.js`）は、開いた1行の中の英語の段落だけを `translate` で頼み、`translated` で受けて差し替える。段落を押すと原文と切り替わる。書いている途中の段落は頼まない。
+  - WebGPU で動かす（無ければ CPU だが、1本のスレッドなので実用にならない）。3分使わなければメモリから外す。訳文は IndexedDB に2000件まで残す。固有名詞の誤訳は `engine.js` の `GLOSSARY` で直す。
 - **設定**：patch を送ると画面が適用後の確定値を `settings` で返す。届くまでの間は手元の値に重ねて見せる（`patchSettings`）。温度は思考中（`think_temp`、既定 0.9）と回答（`temperature`、既定 0.3）で別。0–2、Top-p 0–1、Top-k 0–1000 はアプリ側で収めてから送る。最大トークン・シードは空欄が「未指定」。
 - **システムプロンプト**：設定シートの行から `chat-prompt`（全面の編集シート）を開く。`/strata/hub/system-prompt` を開くたびに読み、✓ で保存する（Host の ADR-0015）。変更は次の送信から全端末で効く。
 - **思考の深さ**：入力欄の送信ボタンの左に置く（オフ・低・中・高の `GlassMenu`）。設定シートには置かない。次の送信から効く。

@@ -10,6 +10,7 @@ import { Press } from '@/components/Press';
 import { SheetHeader, SheetSurface, useSheetHeaderHeight } from '@/components/SheetHeader';
 import { type ApproveMode, chatUi, patchSettings } from '@/lib/chat';
 import { askConfirm } from '@/lib/dialog';
+import { setTranslationOn, translation } from '@/lib/translate';
 import { useTheme } from '@/theme';
 
 const APPROVE: { key: ApproveMode; label: string }[] = [
@@ -41,6 +42,34 @@ function Toggle({ label, value, onChange }: { label: string; value: boolean; onC
         ios_backgroundColor={t.field}
         thumbColor="#ffffff"
       />
+    </Row>
+  );
+}
+
+// オンでモデルをこの端末に取り込み、オフで消す
+function TranslateToggle() {
+  const t = useTheme();
+  const tr = translation.useStore();
+  const size = `${Math.round(tr.total / 1e6)}MB`;
+  const change = async (on: boolean) => {
+    const ok = on
+      ? await askConfirm('翻訳モデルを取り込みますか', `${size}をこの端末に保存します。`, '取り込む')
+      : tr.state === 'none' || tr.state === 'error' || (await askConfirm('翻訳モデルを消しますか', `この端末の${size}が空きます。`, '消す'));
+    if (ok) setTranslationOn(on);
+  };
+  const note = !tr.on ? '' : tr.state === 'error' ? '失敗' : tr.state === 'download' ? `${Math.floor((tr.loaded / tr.total) * 100)}%` : '';
+  return (
+    <Row label="思考を日本語で表示">
+      <View style={styles.trail}>
+        {note ? <Text style={{ color: t.ink2, fontSize: 14, fontVariant: ['tabular-nums'] }}>{note}</Text> : null}
+        <Switch
+          value={tr.on}
+          onValueChange={(v) => void change(v)}
+          trackColor={{ true: t.green, false: t.field }}
+          ios_backgroundColor={t.field}
+          thumbColor="#ffffff"
+        />
+      </View>
     </Row>
   );
 }
@@ -148,7 +177,7 @@ export default function ChatSettingsSheet() {
             </Row>
           </Press>
           <Toggle label="ツールの使用" value={!!s.mcp} onChange={(v) => patch({ mcp: v })} />
-          <Toggle label="思考を表示" value={!!s.show} onChange={(v) => patch({ show: v })} />
+          <TranslateToggle />
           <Toggle label="数式を描画" value={!!s.math} onChange={(v) => patch({ math: v })} />
           <Row label="思考中の温度">
             <NumInput
@@ -229,6 +258,7 @@ export default function ChatSettingsSheet() {
 }
 
 const styles = StyleSheet.create({
+  trail: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   seg: { alignItems: 'flex-start' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   rowLabel: { flex: 1, fontSize: 15 },

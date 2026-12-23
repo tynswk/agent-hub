@@ -74,7 +74,9 @@ export type HubOut =
   | { type: 'context' }
   | { type: 'action'; id: string }
   // アプリが画像とファイルを開けることを画面に知らせる
-  | { type: 'caps'; viewer: boolean };
+  | { type: 'caps'; viewer: boolean; translate: boolean }
+  // 思考の段落の訳。訳せなかったときは null
+  | { type: 'translated'; id: number; text: string | null };
 
 // 画面→アプリ
 export type HubIn =
@@ -89,6 +91,7 @@ export type HubIn =
   | { type: 'swipe' }
   | HubPicture
   | HubSentFile
+  | { type: 'translate'; items: { id: number; text: string }[] }
   | HubDrag
   | { type: 'hscroll'; on: boolean };
 
@@ -223,6 +226,15 @@ export function parseHubIn(raw: unknown): HubIn | null {
         view: n(m.view),
       };
     }
+    case 'translate':
+      if (!Array.isArray(m.items)) return null;
+      return {
+        type: 'translate',
+        items: m.items.flatMap((v) => {
+          const it = obj(v);
+          return it && typeof it.id === 'number' && typeof it.text === 'string' ? [{ id: it.id, text: it.text }] : [];
+        }),
+      };
     case 'file':
       if (!DRIVE.test(str(m.root)) || !str(m.path)) return null;
       return { type: 'file', root: str(m.root), path: str(m.path), name: str(m.name), size: typeof m.size === 'number' ? m.size : 0 };

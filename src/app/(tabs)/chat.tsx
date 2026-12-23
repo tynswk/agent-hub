@@ -8,12 +8,14 @@ import { ChatTitle, ContextButton } from '@/components/chat/ChatHeader';
 import { type DrawerHandle, SIDEBAR_W, SidebarBody, SwipeDrawer } from '@/components/chat/ChatSidebar';
 import { ChatWeb } from '@/components/chat/ChatWeb';
 import { ImageZoom, type ZoomImage } from '@/components/chat/ImageZoom';
+import { TranslateHost } from '@/components/chat/TranslateHost';
 import { Composer } from '@/components/chat/Composer';
 import type { ChatWebHandle } from '@/components/chat/types';
 import { ScreenShell } from '@/components/ScreenShell';
 import { BodySkeleton } from '@/components/Skeleton';
 import { media } from '@/lib/drive/media';
 import { useFileOpeners } from '@/lib/drive/open';
+import { canTranslate, runTranslation, setTranslationResult, translation } from '@/lib/translate';
 import {
   type HubIn,
   type HubOut,
@@ -110,11 +112,22 @@ export default function ChatScreen() {
     post(msg);
   }, [t.dark, post]);
 
+  // ---- 思考の日本語表示。使えるかどうかを画面へ知らせる
+  const tr = translation.useStore();
+  const capsMsg = useRef<HubOut>({ type: 'caps', viewer: true, translate: false });
+  const translate = canTranslate(tr);
+  useEffect(() => {
+    capsMsg.current = { type: 'caps', viewer: true, translate };
+    if (chatUi.get().ready) post(capsMsg.current);
+  }, [translate, post]);
+  useEffect(() => setTranslationResult((id, text) => post({ type: 'translated', id, text })), [post]);
+
   const onMessage = useCallback(
     (msg: HubIn) => {
       if (msg.type === 'drag') return drawer.current?.drag(msg);
       if (msg.type === 'swipe') return compact ? drawer.current?.swipe() : setDocked(true);
       if (msg.type === 'hscroll') return setHscroll(msg.on);
+      if (msg.type === 'translate') return runTranslation(msg.items);
       if (msg.type === 'file') return openPcFile(msg, true);
       if (msg.type === 'image') {
         const { rect: r, view } = msg;
@@ -128,7 +141,7 @@ export default function ChatScreen() {
       if (msg.type === 'ready') {
         post(themeMsg.current);
         post(insetsMsg.current);
-        post({ type: 'caps', viewer: true });
+        post(capsMsg.current);
       }
     },
     [post, compact, openPcFile],
@@ -188,6 +201,7 @@ export default function ChatScreen() {
           {main}
         </SwipeDrawer>
       </PaneCtx.Provider>
+      {tr.on ? <TranslateHost /> : null}
       <ImageZoom image={zoom} onClosed={() => setZoom(null)} />
     </View>
   );
