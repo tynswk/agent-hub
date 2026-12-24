@@ -116,7 +116,7 @@ Google DriveとPCで同じ操作を出す。Webでも同じ（`FileMenu` は web
 - 落とせるフォルダに色を付け、閉じたフォルダは 0.7 秒で開き、上下端で自動スクロールする。確認は出さず、移動後のトーストの「元に戻す」で戻す（長押しメニューからの移動も同じ。PC も戻せる）。
 - **外部から**：複数ファイルとフォルダごとに対応し、階層と空のフォルダを保つ（`uploadFiles`）。`.DS_Store`・`Thumbs.db`・`desktop.ini` は除く。一覧の外に落としても画面遷移しない。
 - **複数選択**（`lib/drive/select.ts`）：Web は Ctrl（⌘）／Shift＋クリック、共通は長押しメニューの「選択」。選択中はタップで追加・解除、フォルダの開閉は矢印。ヘッダが件数・移動・ゴミ箱に替わる。選択中の行をつかむと全部動く。親子を両方選んだときは親だけ動かす。場所や表示を替えると解除、Web は Esc でも解除。
-- **実装**：Web は `components/drive/dnd.web.tsx`（HTML5）、iOS は `dnd.ios.tsx`＋`modules/file-dnd`（行に `UIDragInteraction`、一覧に `UIDropInteraction` を1つ）。可否の判定・色付け・自動展開・自動スクロールはネイティブで完結し、JS とはキーだけをやり取りする。外部ファイルは `Caches/file-dnd/` へ写してからアップロードし、終わったら消す。アプリの別ウインドウへも落とせる。ドラッグ中に別の行をタップすると足せる。Drive⇔PC 間とアプリの外へのドラッグは対象外。
+- **実装**：Web は `components/drive/dnd.web.tsx`（HTML5）、iOS は `dnd.ios.tsx`＋`modules/file-dnd`（行に `UIDragInteraction`、一覧に `UIDropInteraction` を1つ）。可否の判定・色付け・自動展開・自動スクロールはネイティブで完結し、JS とはキーだけをやり取りする。外部ファイルは `Caches/file-dnd/` へ写してからアップロードし、終わったら消す。アプリの別ウインドウへも落とせる。ドラッグ中に別の行をタップすると足せる。Drive⇔PC 間とアプリの外へのドラッグは対象外。ネイティブ部品の prop に `top` などレイアウトと同じ名前を付けない（React Native が位置として読み、一覧ごと下へずれる。ヘッダの高さは `topInset` で渡す）。
 - **iOS の行メニュー**：SwiftUI の `Menu` を重ねる方式は長押しがドラッグと競合するため、行だけ `UIContextMenuInteraction` にした（長押しで行が浮き、そのまま動かすとドラッグ）。ヘッダなどのメニューは `GlassMenu` のまま。
 - ネイティブ依存が増えたので `runtimeVersion` は "4"（v1.0.5）。
 
@@ -149,7 +149,7 @@ Google DriveとPCで同じ操作を出す。Webでも同じ（`FileMenu` は web
 
 - `plugins/withUnifiedWindowControls.js` が生成された `SceneDelegate.swift` に `preferredWindowingControlStyle(for:)`（`.unified`）を差し込む。
 - `modules/window-controls`（ローカル Expo モジュール）が信号機の占める左幅 `left` と領域の下端 `top` を測り、`useWindowControlsInset()` で JS に渡す。信号機が無い環境は 0。
-- ヘッダ（`ScreenShell`・`ViewerHeader`・`pc-viewer`）は `left > 0` のとき左パディングに足し、縦中心を信号機に合わせる。
+- ヘッダ（`ScreenShell`・`ViewerHeader`・`pc-viewer`）は `left > 0` のとき左パディングに足し（`ScreenShell` は 20pt を下回らせない。全画面で信号機が隠れていても角丸の分の数 pt が返る）、縦中心を信号機に合わせる。
 - ネイティブ依存が増えたので `runtimeVersion` は "3"（複数ウインドウ対応でネイティブビューを追加）。
 
 ## レイアウト段階（iPad アダプティブ）

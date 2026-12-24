@@ -22,7 +22,7 @@ export type RowProps = ViewProps & {
 };
 export type AreaProps = ViewProps & {
   root: NativeTarget | null;
-  top: number;
+  topInset: number; // top という名前は使えない（レイアウトの位置として読まれ、一覧ごと下へずれる）
   tint: ColorValue;
   onMove: Ev<{ keys: string[]; into: string }>;
   onReceiving: Ev<object>;
