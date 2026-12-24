@@ -2,7 +2,7 @@
   "expo": {
     "name": "Agent Hub",
     "slug": "agent-hub",
-    "version": "1.0.6",
+    "version": "1.0.7",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "scheme": "agenthub",
@@ -11,9 +11,12 @@
     "ios": {
       "bundleIdentifier": "com.toyan.agenthub",
       "supportsTablet": true,
-      "buildNumber": "7",
+      "buildNumber": "8",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSBluetoothAlwaysUsageDescription": "ワイヤレスギターの確認とファーム更新に使います",
+        "NSPhotoLibraryAddUsageDescription": "チャットの画像を写真に保存します",
+        "UIBackgroundModes": ["bluetooth-central"]
       }
     },
     "plugins": [
@@ -56,6 +59,11 @@
               "params": {
                 "href": "/kakeibo"
               }
+            },
+            {
+              "id": "wireless",
+              "title": "ワイヤレス復旧",
+              "icon": "symbol:antenna.radiowaves.left.and.right"
             }
           ]
         }

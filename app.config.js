@@ -12,7 +12,7 @@ const web = process.env.AGENT_HUB_WEB === '1';
 module.exports = {
   ...base,
   experiments: web ? { ...base.experiments, baseUrl: '/app' } : base.experiments,
-  runtimeVersion: '4',
+  runtimeVersion: '5',
   updates: isHttps
     ? {
         url: `${apiBase}/api/ota/manifest`,

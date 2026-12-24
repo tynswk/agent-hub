@@ -1,0 +1,7 @@
+{
+  "name": "ble-link",
+  "version": "1.0.0",
+  "description": "BLE の探索・接続・読み書きだけを行う薄いモジュール（iOS）",
+  "main": "src/index.ts",
+  "license": "MIT"
+}

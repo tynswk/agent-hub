@@ -120,6 +120,17 @@ Google DriveとPCで同じ操作を出す。Webでも同じ（`FileMenu` は web
 - **iOS の行メニュー**：SwiftUI の `Menu` を重ねる方式は長押しがドラッグと競合するため、行だけ `UIContextMenuInteraction` にした（長押しで行が浮き、そのまま動かすとドラッグ）。ヘッダなどのメニューは `GlassMenu` のまま。
 - ネイティブ依存が増えたので `runtimeVersion` は "4"（v1.0.5）。
 
+## ワイヤレスギターの BLE 中継
+
+画面は持たない。前面にある間5秒ごとに Host の `/api/ble/claim` を見て、PC の CLI が置いた作業（探索・UART・ファーム更新・ファームの保存）を実行する（Host の ADR-0018）。
+
+- `modules/ble-link`（iOS）は探索・接続・読み書きだけ。手順は `src/lib/wireless/dfu.ts` に置き、OTA で直せるようにする。偽の機体でのテストは `node --experimental-strip-types --test src/lib/wireless/__tests__/dfu.test.mjs`。
+- 個体は広告の名前で見分ける（iOS は BLE アドレスを出さない）。更新モード（`AdaDFU`）では RX と TX を見分けられないので、2台見えたら止め、最初から更新モードの機体には `recover` の指定がないと書かない。
+- 1回の送信は接続ごとの上限に合わせ、4の倍数に切り下げる（ブートローダーの条件）。8回ごとに受信済みの量を照合する。
+- 作業中は画面の自動ロックを止め、アプリの OTA による再読み込みもしない（`busy.ts`）。
+- **アイコン長押し「ワイヤレス復旧」**：通信なしで、保存済みのファーム（`documentDirectory/wireless/<RX|TX>.json`）を書き込む。保存は CLI の `store`。
+- ネイティブ依存が増えたので `runtimeVersion` は "5"（v1.0.7）。
+
 ## OTA 配信と iOS 実機調整（v1.0.2〜）
 
 - **自前 OTA アップデート（`expo-updates` Protocol v1）**：

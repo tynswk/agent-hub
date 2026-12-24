@@ -16,6 +16,7 @@ import { initHubAuth } from '@/lib/hubAuth';
 import { WindowSizeProvider } from '@/lib/layout';
 import { initLocal } from '@/lib/local';
 import { startOtaWatcher } from '@/lib/ota';
+import { startWirelessAgent } from '@/lib/wireless/agent';
 import { queryClient } from '@/lib/queryClient';
 import { useTheme } from '@/theme';
 import { WindowControlsProvider } from '../../modules/window-controls/src';
@@ -57,6 +58,7 @@ export default function RootLayout() {
     void initLocal();
     void initAuth();
     initOffline();
+    startWirelessAgent();
     return startOtaWatcher();
   }, []);
 
